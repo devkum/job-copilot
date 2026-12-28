@@ -1,4 +1,4 @@
-// The Application tab of a job you applied to: where it stands, the next step, and what you sent.
+// The Track step of a job you applied to: where it stands, the next step, and what you sent.
 import { useState } from "react";
 import { send } from "../api.js";
 import { useAction } from "../hooks.js";
@@ -36,9 +36,11 @@ export default function Application({ job, stages, onMove }) {
       <div className="stack">
         <p className="dim small">What you sent</p>
         {job.has_file ? (
-          <a className="button" href={`/api/jobs/${job.id}/sent-resume`} download>
-            Download {job.resume_name}
-          </a>
+          <div>
+            <a className="button" href={`/api/jobs/${job.id}/sent-resume`} download>
+              Download {job.resume_name}
+            </a>
+          </div>
         ) : (
           <p>{job.resume_name || "No resume was recorded."}</p>
         )}

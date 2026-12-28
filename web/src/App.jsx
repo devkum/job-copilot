@@ -1,4 +1,4 @@
-// The frame around every screen: the menu on the left, messages at the bottom, and the things all screens share.
+// The frame around every screen: the menu on the left (icons only while a job is open), messages at the bottom, and the things all screens share.
 import { useEffect, useRef, useState } from "react";
 import { get, send } from "./api.js";
 import { AppContext, go, useAddress, useApp, useData } from "./hooks.js";
@@ -8,20 +8,29 @@ import Answers from "./screens/Answers.jsx";
 import Costs from "./screens/Costs.jsx";
 import Facts from "./screens/Facts.jsx";
 import Find from "./screens/Find.jsx";
+import Home from "./screens/Home.jsx";
 import Resume from "./screens/Resume.jsx";
-import Today from "./screens/Today.jsx";
+import Settings from "./screens/Settings.jsx";
 import Tracker from "./screens/Tracker.jsx";
 
 // address: [name in the menu, the screen]
 const SCREENS = {
-  today: ["Today", Today],
+  home: ["Home", Home],
   find: ["Find jobs", Find],
   tracker: ["Tracker", Tracker],
   facts: ["Career facts", Facts],
-  resume: ["Resume", Resume],
-  answers: ["Answers", Answers],
+  resume: ["Resumes", Resume],
+  answers: ["Answer bank", Answers],
   costs: ["Costs", Costs],
+  settings: ["Settings", Settings],
 };
+// The menu, in groups: [title, addresses]. The last group sits at the bottom.
+const GROUPS = [
+  ["", ["home"]],
+  ["Jobs", ["find", "tracker"]],
+  ["Me", ["facts", "resume", "answers"]],
+  ["", ["costs", "settings"]],
+];
 
 export default function App() {
   const [version, setVersion] = useState(0); // goes up by one after every change, so the screens get fresh data
@@ -94,26 +103,52 @@ export default function App() {
 function Frame({ message, clearMessage, tasks }) {
   const [name, ...rest] = useAddress();
   const { data: menu, problem } = useData("/menu");
-  const open = SCREENS[name] ? name : "today";
+  const [menuOpen, setMenuOpen] = useState(false); // on a phone the menu hides behind a button
+  const open = SCREENS[name] ? name : "home";
   const Screen = SCREENS[open][1];
-  const badges = { today: menu?.due, facts: menu?.changes };
+  const badges = { home: menu?.due, facts: menu?.changes };
+  const inJob = open === "tracker" && Boolean(rest[0]);
 
   return (
-    <div className="app">
+    <div className={`app ${inJob ? "in-job" : ""} ${menuOpen ? "menu-open" : ""}`}>
+      <header className="phone-bar">
+        <button
+          type="button"
+          className="x"
+          aria-label="Menu"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          <Icon name={menuOpen ? "x" : "menu"} />
+        </button>
+        <b>Job Copilot</b>
+      </header>
       <nav className="side" aria-label="Main">
-        <div className="brand">Job Copilot</div>
-        {Object.entries(SCREENS).map(([address, [words]]) => (
-          <button
-            type="button"
-            key={address}
-            className={address === open ? "nav on" : "nav"}
-            aria-current={address === open ? "page" : undefined}
-            onClick={() => go(address)}
-          >
-            <Icon name={address} />
-            {words}
-            {badges[address] > 0 && <b>{badges[address]}</b>}
-          </button>
+        <div className="brand">
+          <Icon name="logo" />
+          <span>Job Copilot</span>
+        </div>
+        {GROUPS.map(([title, addresses]) => (
+          <div className="group" key={addresses[0]}>
+            {title && <span className="group-title">{title}</span>}
+            {addresses.map((address) => (
+              <button
+                type="button"
+                key={address}
+                className={address === open ? "nav on" : "nav"}
+                aria-current={address === open ? "page" : undefined}
+                title={inJob ? SCREENS[address][0] : undefined}
+                onClick={() => {
+                  setMenuOpen(false);
+                  go(address);
+                }}
+              >
+                <Icon name={address} />
+                <span>{SCREENS[address][0]}</span>
+                {badges[address] > 0 && <b>{badges[address]}</b>}
+              </button>
+            ))}
+          </div>
         ))}
         {menu && <ModelChoice menu={menu} />}
       </nav>

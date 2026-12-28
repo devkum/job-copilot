@@ -64,10 +64,13 @@ function Check({ found }) {
   const wanted = good.filter((one) => !skipped.includes(one.line)).map(wayOf);
 
   const follow = () =>
-    act(async () => {
-      await send("/find/follow", { companies: wanted });
-      await forgetTask("companies");
-    }, `${count(wanted.length, "company", "companies")} added`);
+    act(
+      async () => {
+        await send("/find/follow", { companies: wanted });
+        await forgetTask("companies");
+      },
+      `${count(wanted.length, "company", "companies")} added`,
+    );
 
   return (
     <div className="stack">

@@ -1,4 +1,4 @@
-"""api/general_routes.py: the menu, the Today screen, tasks, answers, costs and backups."""
+"""api/general_routes.py: the menu, the Home screen, tasks, answers, costs and backups."""
 
 from datetime import date, datetime
 
@@ -22,7 +22,7 @@ STEP_NAMES = {
     "split_posts": "Finding jobs in a paste", "match_job": "Matching jobs"}
 
 
-# --- The menu and the Today screen ---------------------------------------------------------
+# --- The menu and the Home screen ---------------------------------------------------------
 
 @router.get("/menu")
 def menu():
@@ -33,16 +33,16 @@ def menu():
         "due": sum(job.is_due for job in tracker.list_tracked()), "changes": len(resume_changes.open_changes())}
 
 
-@router.get("/today")
-def today():
+@router.get("/home")
+def home():
     jobs = tracker.list_tracked()
     open_jobs = [job for job in jobs if job.is_open]
     planned = [job for job in jobs if job.next_step_on and job.stage not in ("rejected", "closed")]
     facts = store.list_facts()
     return {
-        "numbers": {"Tracked": len(jobs), "Applied": sum(job.applied_on is not None for job in jobs),
-                    "Interviews": sum(job.stage == "interview" for job in jobs),
-                    "Offers": sum(job.stage == "offer" for job in jobs)},
+        "tracked": len(jobs),
+        "stages": [{"stage": stage, "name": name, "number": sum(job.stage == stage for job in jobs)}
+                   for stage, name in tracker.STAGE_NAMES.items() if stage != "closed"],
         "planned": [job_row(job) for job in sorted(planned, key=lambda job: job.next_step_on)],
         "best": [job_row(job) for job in sorted(open_jobs, key=lambda job: -(job.fit or 0)) if job.fit is not None][:3],
         "to_check": sum(not job.checked for job in open_jobs),

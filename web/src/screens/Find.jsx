@@ -3,7 +3,19 @@ import { useState } from "react";
 import { send } from "../api.js";
 import { go, useAction, useApp, useData, useRemembered } from "../hooks.js";
 import {
-  Button, Chips, Dialog, Field, Loading, Note, OutLink, Problem, Tag, TagInput, VISA, VisaNote, VisaTag,
+  Button,
+  Chips,
+  Dialog,
+  Field,
+  Loading,
+  Note,
+  OutLink,
+  Problem,
+  Tag,
+  TagInput,
+  VISA,
+  VisaNote,
+  VisaTag,
 } from "../parts.jsx";
 import { count, joined, money, shortDay } from "../words.js";
 import Companies from "./Companies.jsx";
@@ -42,9 +54,7 @@ export default function Find({ hasKey }) {
     <div className="page">
       <div className="head">
         <h1>Find jobs</h1>
-        <Button onClick={() => setCompaniesOpen(true)}>
-          Companies you follow: {data.companies.length}
-        </Button>
+        <Button onClick={() => setCompaniesOpen(true)}>Companies you follow: {data.companies.length}</Button>
       </div>
       <SearchForm data={data} />
 
@@ -244,8 +254,8 @@ function Results({ results, savedLinks, picked, setPicked, removed, onRemove }) 
         />
         {others.length > 0 && (
           <label className="check">
-            <input type="checkbox" checked={similar} onChange={() => setSimilar(!similar)} /> Include{" "}
-            {others.length} with other titles
+            <input type="checkbox" checked={similar} onChange={() => setSimilar(!similar)} /> Include {others.length}{" "}
+            with other titles
           </label>
         )}
       </div>
@@ -285,7 +295,7 @@ function Results({ results, savedLinks, picked, setPicked, removed, onRemove }) 
             </label>
             <div className="result-end">
               <VisaTag note={job.visa} />
-              {saved && <Tag look="blue">In your tracker</Tag>}
+              {saved && <Tag look="accent">In your tracker</Tag>}
               <OutLink to={job.link}>View post</OutLink>
               {!saved && (
                 <Button look="ghost" aria-label={`Remove ${job.title}, ${job.company}`} onClick={() => onRemove(job)}>
@@ -318,7 +328,9 @@ function RemoveJobs({ jobs, reasons, onClose, onRemoved }) {
     <Dialog title={jobs.length === 1 ? "Remove this job?" : `Remove ${jobs.length} jobs?`} onClose={onClose}>
       <p>
         {jobs.length === 1 ? joined([jobs[0].title, jobs[0].company]) : "All the jobs you ticked."}{" "}
-        <span className="dim">Later searches will leave {jobs.length === 1 ? "it" : "them"} out. What is the reason?</span>
+        <span className="dim">
+          Later searches will leave {jobs.length === 1 ? "it" : "them"} out. What is the reason?
+        </span>
       </p>
       <div className="buttons">
         {reasons.map((reason) => (

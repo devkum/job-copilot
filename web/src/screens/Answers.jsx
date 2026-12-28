@@ -10,7 +10,7 @@ export default function Answers() {
   if (!rows)
     return (
       <div className="page">
-        <h1>Answers</h1>
+        <h1>Answer bank</h1>
         <Loading problem={problem} />
       </div>
     );
@@ -18,7 +18,7 @@ export default function Answers() {
   return (
     <div className="page">
       <div className="head">
-        <h1>Answers</h1>
+        <h1>Answer bank</h1>
         <Button look="main" onClick={() => setOpen("new")}>
           <Icon name="plus" />
           Add a question

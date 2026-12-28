@@ -51,17 +51,20 @@ export function useAction() {
   return { act, problem, busy };
 }
 
+// Set a remembered value from another screen, such as the stage the Tracker should show when it opens.
+export const remember = (name, value) => sessionStorage.setItem(name, JSON.stringify(value));
+
 // Like useState, but it survives going to another screen and reloading. The browser forgets it when the tab closes.
 export function useRemembered(name, start) {
   const [value, setValue] = useState(() => {
     const saved = sessionStorage.getItem(name);
     return saved === null ? start : JSON.parse(saved);
   });
-  function remember(next) {
-    sessionStorage.setItem(name, JSON.stringify(next));
+  function change(next) {
+    remember(name, next);
     setValue(next);
   }
-  return [value, remember];
+  return [value, change];
 }
 
 // The address after #, such as #/tracker/12/apply, says which screen is open. The Back button then works too.

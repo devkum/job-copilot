@@ -4,13 +4,19 @@ import { useApp } from "./hooks.js";
 import { IMPORTANCE, LEVELS } from "./words.js";
 
 const DRAWINGS = {
-  today: "M4 11l8-7 8 7v9h-5v-6H9v6H4z",
+  logo: "M12 3l9 18l-9-5l-9 5z",
+  menu: "M4 7h16M4 12h16M4 17h16",
+  home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z",
   find: "M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14M16 16l5 5",
   tracker: "M4 8h16v11H4zM9 8V5h6v3M4 13h16",
   facts: "M5 4h14v16H5zM8.5 9l1.5 1.5L13 8M8.5 15h7",
   resume: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
   answers: "M4 5h16v11H9l-5 4z",
   costs: "M4 20V10M10 20V4M16 20v-7M21 20H3",
+  settings:
+    "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5M9 14.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5",
+  next: "M9 5l7 7l-7 7",
+  back: "M15 5l-7 7l7 7",
   x: "M6 6l12 12M18 6L6 18",
   plus: "M12 5v14M5 12h14",
   ok: "M5 12.5l4.5 4.5L19 7",
@@ -24,7 +30,7 @@ export function Icon({ name }) {
   );
 }
 
-// "main" is the one blue button that a screen wants you to press, "ghost" has no border.
+// "main" is the one coloured button that a screen wants you to press, "ghost" has no border.
 export function Button({ look = "", children, ...rest }) {
   return (
     <button type="button" className={`button ${look}`} {...rest}>
@@ -76,7 +82,7 @@ export function Note({ look = "", children, action }) {
 export const VISA = {
   no: ["warn", "No visa sponsorship"],
   "right to work": ["warn", "Right to work needed"],
-  yes: ["blue", "Mentions visa support"],
+  yes: ["accent", "Mentions visa support"],
 };
 export const VisaTag = ({ note }) => (note ? <Tag look={VISA[note.says][0]}>{VISA[note.says][1]}</Tag> : null);
 export const VisaNote = ({ note }) =>
@@ -218,6 +224,31 @@ export function Strip({ levels, big }) {
           title={`${IMPORTANCE[importance]}: ${LEVELS[level] || "Not matched yet"}`}
         />
       ))}
+    </div>
+  );
+}
+
+// The score as a ring, with how many requirements are strong, partial and gaps.
+export function Ring({ percent, levels }) {
+  const number = (level) => levels.filter((one) => one === level).length;
+  return (
+    <div className="ring">
+      <svg viewBox="0 0 120 120" role="img" aria-label={`${percent}% of this job is covered by your facts`}>
+        <circle cx="60" cy="60" r="50" />
+        {percent > 0 && (
+          <circle className="part" cx="60" cy="60" r="50" pathLength="100" strokeDasharray={`${percent} 100`} />
+        )}
+        <text x="60" y="68">
+          {percent}%
+        </text>
+      </svg>
+      <ul>
+        {ORDER.map((level) => (
+          <li key={level}>
+            <i className={level} /> {LEVELS[level]} <b>{number(level)}</b>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -1,6 +1,6 @@
-// The Match tab of a job: the score, each requirement with the facts behind it, and the button that asks Claude.
+// The Match step of a job: the score, each requirement with the facts behind it, and the button that asks Claude.
 import { go, useAction, useApp } from "../hooks.js";
-import { Button, Note, Problem, Strip } from "../parts.jsx";
+import { Button, Note, Problem, Ring, Strip } from "../parts.jsx";
 import { IMPORTANCE, LEVELS, count, longDay, money } from "../words.js";
 
 export default function Match({ job, hasKey, onMove }) {
@@ -123,8 +123,8 @@ function Score({ job }) {
   return (
     <>
       <div className="score">
-        <strong>{fit.percent}%</strong>
-        <span className="dim">of this job is covered by your facts. It is not your chance of an interview.</span>
+        <Ring percent={fit.percent} levels={requirements.map((one) => one.level)} />
+        <p className="dim">This much of the job is covered by your facts. It is not your chance of an interview.</p>
       </div>
       <Strip levels={requirements.map((one) => [one.importance, one.level])} big />
       <details>

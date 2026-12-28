@@ -1,4 +1,4 @@
-// The Apply tab of a job: choose the resume, copy your details into the form, then record that you applied.
+// The Apply step of a job: choose the resume, copy your details into the form, then record that you applied.
 import { useState } from "react";
 import { send } from "../api.js";
 import { go, useAction, useApp, useData } from "../hooks.js";
