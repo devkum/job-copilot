@@ -26,6 +26,7 @@ class PretendClaude:
         self.replies = list(replies)
         self.stop_reason = stop_reason
         self.requests = []
+        self.usage = dict(input_tokens=1000, output_tokens=500)
         self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create))
 
     def _create(self, **request):
@@ -33,9 +34,13 @@ class PretendClaude:
         reply = self.replies.pop(0)
         text = reply if isinstance(reply, str) else reply.model_dump_json()
         return SimpleNamespace(
-            stop_reason=self.stop_reason, model=config.MODEL,
+            stop_reason=self.stop_reason, model=request["model"],
             content=[SimpleNamespace(type="text", text=text)],
-            usage=SimpleNamespace(input_tokens=1000, output_tokens=500))
+            usage=SimpleNamespace(**self.usage))
+
+    def sent(self, number: int = 0) -> str:
+        """Everything one request asked Claude to work on, as one text."""
+        return "\n".join(part["text"] for part in self.requests[number]["messages"][0]["content"])
 
 
 # A made-up person, not anyone's real resume.

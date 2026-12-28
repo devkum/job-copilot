@@ -10,6 +10,7 @@ from career import store
 from career.timeline import in_words, month_number, months_in, total_months
 from db.database import session_scope
 from db.models import APPROVED, DRAFT, Experience, Job, Match, Requirement
+from db.settings import set_daily_limit
 from jobs import job_store, matching
 from tests.conftest import PretendClaude
 
@@ -85,7 +86,7 @@ def test_too_few_years_are_pointed_out():
                             label("R1", "strong", "E-01"), label("R2", "strong", "E-01"))
     assert "asks for 3 years" in results[0].code_note and "2 years." in results[0].code_note
     assert results[1].code_note == "" and results[1].experiences[0].organisation == "Acme"
-    assert "2 years in total" in claude.requests[0]["messages"][0]["content"]
+    assert "2 years in total" in claude.sent()
 
 
 def test_a_job_you_have_not_confirmed_is_not_used_for_years():
@@ -93,7 +94,7 @@ def test_a_job_you_have_not_confirmed_is_not_used_for_years():
     add_fact("Built reports.", experience_id=job)
     [result], claude = match(make_job(("2 years", "must", [])), label("R1", "strong", "E-01"))
     assert result.level == "gap"
-    assert "01/2020" not in claude.requests[0]["messages"][0]["content"]
+    assert "01/2020" not in claude.sent()
 
 
 def test_a_skipped_requirement_is_asked_for_again_then_refused():
@@ -103,9 +104,9 @@ def test_a_skipped_requirement_is_asked_for_again_then_refused():
     full = JobMatch(matches=[label("R1", "strong", "F-001"), label("R2", "gap")])
     claude = PretendClaude(half, full)
     matching.match_job(job, client=claude)
-    assert "R2" in claude.requests[1]["messages"][0]["content"].split("could not be used")[1]
+    assert "R2" in claude.sent(1).split("could not be used")[1]
     with pytest.raises(AIError):
-        matching.match_job(job, client=PretendClaude(half, half))
+        matching.match_job(job, client=PretendClaude(half, half), everything=True)
     assert matching.fit_score(job_store.get_job(job)).percent == 75      # the earlier result is still there
 
 
@@ -114,18 +115,75 @@ def test_matching_needs_an_approved_fact():
         matching.match_job(make_job(("SQL", "must", [])), client=PretendClaude())
 
 
-def test_a_match_goes_out_of_date_when_facts_or_requirements_change():
+def waiting(job_id):
+    return [r.wording for r in matching.to_match(job_store.get_job(job_id))]
+
+
+def edit_fact(number, wording):
+    store.update_fact(number, wording=wording, experience_id=None, work_area="", category="achievement", skills=[],
+                      notes="")
+
+
+def test_only_requirements_a_change_could_affect_are_matched_again():
+    add_fact("Built SQL reports.")
+    add_fact("Trained two analysts.")
+    job_id = make_job(("SQL", "must", []), ("Mentoring", "must", []), ("Python", "nice", []))
+    assert waiting(job_id) == ["SQL", "Mentoring", "Python"]
+    match(job_id, label("R1", "strong", "F-001"), label("R2", "strong", "F-002"), label("R3", "gap"))
+    assert waiting(job_id) == []
+
+    # A new fact can't weaken a strong match, but it might fill the gap.
+    add_fact("Wrote Python scripts.")
+    assert waiting(job_id) == ["Python"]
+    results, claude = match(job_id, label("R1", "strong", "F-003"))
+    assert "Mentoring" not in claude.sent() and [r.level for r in results] == ["strong"] * 3
+    assert results[0].facts[0].code == "F-001" and waiting(job_id) == []
+
+    # An edited fact affects what cites it. A removed one does too, and nothing else.
+    edit_fact(2, "Trained one analyst.")
+    assert waiting(job_id) == ["Mentoring"]
+    match(job_id, label("R1", "partial", "F-002"))
+    store.set_fact_status([1], DRAFT)
+    assert waiting(job_id) == ["SQL"]
+
+
+def test_a_removed_fact_nobody_cited_changes_nothing():
+    add_fact("Built SQL reports.")
+    add_fact("Ran the stock meeting.")
+    job_id = make_job(("SQL", "must", []), ("Python", "nice", []))
+    match(job_id, label("R1", "strong", "F-001"), label("R2", "gap"))
+    store.set_fact_status([2], DRAFT)
+    assert waiting(job_id) == []
+    claude = PretendClaude()
+    matching.match_job(job_id, client=claude)
+    assert claude.requests == []
+
+
+def test_a_new_requirement_is_matched_on_its_own():
     add_fact("Built SQL reports.")
     job_id = make_job(("SQL", "must", []))
     match(job_id, label("R1", "strong", "F-001"))
-    assert not matching.is_out_of_date(job_store.get_job(job_id))
-    add_fact("Ran the weekly stock meeting.")
-    assert matching.is_out_of_date(job_store.get_job(job_id))
-    match(job_id, label("R1", "strong", "F-001"))
-    assert not matching.is_out_of_date(job_store.get_job(job_id))
     job_store.add_requirement(job_id, "Python", "nice", "technical")
-    job = job_store.get_job(job_id)
-    assert matching.is_out_of_date(job) and matching.fit_score(job) is None
+    assert waiting(job_id) == ["Python"] and matching.fit_score(job_store.get_job(job_id)) is None
+
+
+def test_your_facts_come_first_and_are_the_same_for_every_job():
+    add_fact("Built SQL reports.")
+    sent = []
+    for wording in ("SQL", "Python"):
+        _, claude = match(make_job((wording, "must", [])), label("R1", "gap"))
+        sent.append(claude.requests[0]["messages"][0]["content"])
+    assert sent[0][0] == sent[1][0] and "cache_control" in sent[0][0] and sent[0][1] != sent[1][1]
+
+
+def test_many_jobs_keep_going_after_one_bad_reply_and_stop_at_the_limit():
+    add_fact("Built SQL reports.")
+    jobs = [make_job(("SQL", "must", [])) for _ in range(3)]
+    good = JobMatch(matches=[label("R1", "strong", "F-001")])
+    assert "Not matched: 1" in matching.match_many(jobs, client=PretendClaude(good, "bad", "bad", good))
+    assert [waiting(j) for j in jobs] == [[], ["SQL"], []]
+    set_daily_limit(0.0001)
+    assert "Stopped after 0 of 1" in matching.match_many([jobs[1]], client=PretendClaude())
 
 
 def test_the_score_matches_the_worked_example_in_the_plan():

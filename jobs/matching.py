@@ -5,14 +5,19 @@ jobs/matching.py: compares a job's requirements with your approved facts, and wo
   2. Code throws out any fact ID that doesn't exist or isn't approved. A match with no fact left becomes a gap.
   3. Code looks for named skills and years of experience itself, and notes where it disagrees with Claude.
   4. Code does the score arithmetic.
+
+When your facts change, only the requirements that could be affected are matched again. See needs_matching().
 """
 
+import json
 import re
 from dataclasses import dataclass
 from datetime import datetime
 
+from sqlalchemy import select
+
 import config
-from ai.client import AIError, ask
+from ai.client import AIError, AIUnavailable, ask, estimate_cost
 from ai.shapes import JobMatch, RequirementMatch
 from career import store
 from career.checks import NUMBER_WORDS, mentions
@@ -20,6 +25,7 @@ from career.files import fingerprint
 from career.timeline import in_words, months_in, total_months
 from db.database import session_scope
 from db.models import APPROVED, IMPORTANCE, LEVELS, Evidence, Experience, Job, Match, Requirement
+from db.settings import current_model
 
 
 # --- What Claude gets to see -----------------------------------------------------------
@@ -44,6 +50,20 @@ def approved_career() -> Career:
                   experiences=[e for e in store.list_experiences() if e.status == APPROVED])
 
 
+def _describe_fact(fact: Evidence) -> str:
+    row = f"  {fact.code} [{fact.work_area or 'general'}] {fact.wording}"
+    if fact.skills:
+        row += f" (skills: {', '.join(skill.name for skill in fact.skills)})"
+    if fact.notes:
+        row += "\n    Notes: " + " ".join(fact.notes.split())
+    return row
+
+
+def _describe_entry(entry: Experience) -> str:
+    dates = " to ".join(d for d in (entry.start_date, entry.end_date) if d) or "no dates"
+    return f"{entry.code} {entry.kind}: {entry.label} ({dates})"
+
+
 def _describe_career(career: Career) -> str:
     """Your facts grouped by job, as plain text."""
     confirmed = {e.id: e for e in career.experiences}
@@ -54,21 +74,12 @@ def _describe_career(career: Career) -> str:
     parts = []
     for experience_id, facts in groups.items():
         if entry := confirmed.get(experience_id):
-            dates = " to ".join(d for d in (entry.start_date, entry.end_date) if d) or "no dates"
-            heading = f"{entry.code} {entry.kind}: {entry.label} ({dates})"
+            heading = _describe_entry(entry)
         elif facts[0].experience:
             heading = f"{facts[0].experience.label} (dates not confirmed)"
         else:
             heading = "NOT LINKED TO A JOB"
-        rows = []
-        for fact in facts:
-            row = f"  {fact.code} [{fact.work_area or 'general'}] {fact.wording}"
-            if fact.skills:
-                row += f" (skills: {', '.join(skill.name for skill in fact.skills)})"
-            if fact.notes:
-                row += "\n    Notes: " + " ".join(fact.notes.split())
-            rows.append(row)
-        parts.append("\n".join([heading, *rows]))
+        parts.append("\n".join([heading, *(_describe_fact(fact) for fact in facts)]))
     return "\n\n".join(parts)
 
 
@@ -87,29 +98,101 @@ def _describe_years(career: Career) -> str:
     return text
 
 
-def _mark(job: Job, career: Career) -> str:
-    """Changes whenever a fact, a confirmed job or a requirement does, so an old match can be spotted."""
-    return fingerprint(_describe_career(career) + _describe_requirements(job.requirements))
+# --- What has changed since a match ----------------------------------------------------
+
+def career_marks(career: Career) -> dict[str, str]:
+    """A fingerprint for each fact and entry, such as {"F-007": "a1b2..."}. Any edit gives a new one."""
+    rows = {fact.code: _describe_fact(fact) for fact in career.facts}
+    rows |= {entry.code: _describe_entry(entry) for entry in career.experiences}
+    return {code: fingerprint(row)[:16] for code, row in rows.items()}
 
 
-def is_out_of_date(job: Job) -> bool:
-    return job.matched_at is not None and job.matched_mark != _mark(job, approved_career())
+@dataclass
+class Changes:
+    touched: set[str]      # facts that were edited, removed or are no longer approved
+    gained: bool           # something new or newly worded could support more than before
+
+
+def changes_since(matched_facts: str, now: dict[str, str]) -> Changes | None:
+    """Compare your facts now with the ones a match was based on. None means there is no match to compare with."""
+    if not matched_facts:
+        return None
+    before = json.loads(matched_facts)
+    return Changes(touched={code for code, mark in before.items() if now.get(code) != mark},
+                   gained=any(before.get(code) != mark for code, mark in now.items()))
+
+
+def needs_matching(level: str | None, cited: set[str], changes: Changes | None) -> bool:
+    """
+    Could the change alter this requirement's result?
+      - no result yet: yes
+      - it cites a fact that was edited or removed: yes
+      - it is a gap or partial match, and there is something new: yes, the new fact may fill it
+      - otherwise the old result still stands, and matching it again would be money for nothing
+    """
+    return (level is None or changes is None or bool(cited & changes.touched)
+            or (changes.gained and level != "strong"))
+
+
+def _cited(match: Match) -> set[str]:
+    return {row.code for row in (*match.facts, *match.experiences)}
+
+
+def to_match(job: Job, career: Career | None = None) -> list[Requirement]:
+    """The requirements that need matching, or matching again. Always empty for a job you have applied to."""
+    if job.applied_on:
+        return []
+    changes = changes_since(job.matched_facts, career_marks(career or approved_career()))
+    return [r for r in job.requirements
+            if needs_matching(r.match and r.match.level, _cited(r.match) if r.match else set(), changes)]
+
+
+def keep_old_matches() -> None:
+    """
+    Matches made before version 3 didn't record each fact separately, only one fingerprint for everything.
+    If that fingerprint still fits, the match is up to date, so record its facts now. This runs at startup.
+    """
+    with session_scope() as session:
+        old = list(session.scalars(select(Job).where(Job.matched_mark != "", Job.matched_facts == "")))
+    if not old:
+        return
+    career = approved_career()
+    everything = _describe_career(career)
+    with session_scope() as session:
+        for job in old:
+            if job.matched_mark == fingerprint(everything + _describe_requirements(job.requirements)):
+                session.get(Job, job.id).matched_facts = json.dumps(career_marks(career))
 
 
 # --- Matching --------------------------------------------------------------------------
 
-def match_job(job_id: int, client=None) -> None:
-    """Match every requirement again and replace the previous result."""
+def _shared_material(career: Career) -> str:
+    """The part of the request that is the same for every job, so it can be cached."""
+    return (f"YEARS OF WORK EXPERIENCE (worked out by code)\n{_describe_years(career)}\n\n"
+            f"THE PERSON'S APPROVED FACTS\n{_describe_career(career)}")
+
+
+def estimate(requirement_counts: list[int]) -> float:
+    """Roughly what matching will cost, given how many requirements each job needs matched."""
+    career_length = len(_shared_material(approved_career()))
+    # About 200 characters to describe a requirement, and about 200 tokens to think about and answer it.
+    return sum(estimate_cost(career_length + 200 * count + 3000, 200 * count) for count in requirement_counts if count)
+
+
+def match_job(job_id: int, client=None, everything: bool = False) -> None:
+    """Match the requirements that need it. everything=True matches all of them again, say with another model."""
     career = approved_career()
     if not career.facts:
         raise AIError("Approve some facts on the Career facts page first. Only approved facts are used.")
     with session_scope() as session:
         job = session.get(Job, job_id)
-    names = {f"R{n}": r.id for n, r in enumerate(job.requirements, start=1)}
-
-    material = (f"JOB\n{job.label}\n\nREQUIREMENTS\n{_describe_requirements(job.requirements)}\n\n"
-                f"YEARS OF WORK EXPERIENCE (worked out by code)\n{_describe_years(career)}\n\n"
-                f"THE PERSON'S APPROVED FACTS\n{_describe_career(career)}")
+    if job.applied_on:
+        raise AIError("You have applied to this job, so its match is kept as it was.")
+    requirements = job.requirements if everything else to_match(job, career)
+    if not requirements:
+        return
+    names = {f"R{n}": r.id for n, r in enumerate(requirements, start=1)}
+    material = f"JOB\n{job.label}\n\nREQUIREMENTS\n{_describe_requirements(requirements)}"
 
     def find_problem(reply: JobMatch) -> str:
         """Every requirement needs exactly one answer. Otherwise Claude is asked once more."""
@@ -119,15 +202,16 @@ def match_job(job_id: int, client=None) -> None:
         return " ".join(f"{word}: {', '.join(found)}." for word, found in
                         (("No entry for", skipped), ("More than one entry for", repeated)) if found)
 
-    reply = ask("match_job", material, JobMatch, client=client, find_problem=find_problem)
+    reply = ask("match_job", material, JobMatch, client=client, find_problem=find_problem,
+                shared=_shared_material(career), cache=True, job_id=job_id)
 
     facts = {fact.code: fact.id for fact in career.facts}
     entries = {entry.code: entry.id for entry in career.experiences}
-    mark = _mark(job, career)
     with session_scope() as session:
         job = session.get(Job, job_id)
         for requirement in job.requirements:
-            requirement.match = None
+            if requirement.id in names.values():
+                requirement.match = None
         session.flush()
         for found in reply.matches:
             if found.requirement not in names:
@@ -143,7 +227,23 @@ def match_job(job_id: int, client=None) -> None:
             match.code_note = _check_match(requirement, found, supported, career)
             requirement.match = match
         job.matched_at = datetime.now()
-        job.matched_mark = mark
+        job.matched_facts = json.dumps(career_marks(career))
+        job.matched_model = current_model()
+
+
+def match_many(job_ids: list[int], on_progress=None, client=None) -> str:
+    """Match jobs one after another, saving each as it finishes. Returns what went wrong, or '' if nothing did."""
+    problems = []
+    for number, job_id in enumerate(job_ids):
+        if on_progress:
+            on_progress(number)
+        try:
+            match_job(job_id, client=client)
+        except AIUnavailable as problem:
+            return f"Stopped after {number} of {len(job_ids)} jobs. {problem}"
+        except AIError:
+            problems.append(job_id)
+    return f"Not matched: {len(problems)}. Claude's replies for them could not be used. Try again." if problems else ""
 
 
 # --- The code's own checks -------------------------------------------------------------
@@ -207,12 +307,17 @@ def fit_score(job: Job) -> FitScore | None:
     Points earned out of points possible. None until every requirement has a match.
     It is worked out fresh each time, so changing must to nice changes the score at once.
     """
-    if not job.requirements or any(r.match is None for r in job.requirements):
+    return score_of([(r.importance, r.match.level if r.match else None) for r in job.requirements])
+
+
+def score_of(results: list[tuple[str, str | None]]) -> FitScore | None:
+    """The same, from (importance, level) pairs."""
+    if not results or any(level is None for _, level in results):
         return None
     rows, earned, possible = [], 0.0, 0.0
     for importance in IMPORTANCE:
         weight = config.IMPORTANCE_WEIGHTS[importance]
-        levels = [r.match.level for r in job.requirements if r.importance == importance]
+        levels = [level for each, level in results if each == importance]
         points = weight * sum(config.LEVEL_POINTS[level] for level in levels)
         rows.append({"importance": importance, **{level: levels.count(level) for level in LEVELS},
                      "earned": points, "possible": float(weight * len(levels))})
