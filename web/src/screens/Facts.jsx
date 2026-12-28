@@ -1,9 +1,9 @@
 // Career facts: check, edit, approve and remove facts, jobs and skills, and decide on differences in a newer resume.
 import { useState } from "react";
 import { send } from "../api.js";
-import { go, useAction, useData } from "../hooks.js";
+import { go, useAction, useApp, useData } from "../hooks.js";
 import { Button, Chips, Dialog, Field, Loading, Note, Problem, Tabs, Tag } from "../parts.jsx";
-import { joined, wordChanges } from "../words.js";
+import { count, joined, wordChanges } from "../words.js";
 import AddWork from "./AddWork.jsx";
 import { EntryFields, FactFields, toServer } from "./FactForms.jsx";
 
@@ -46,6 +46,9 @@ function FactList({ data }) {
   const facts = data.facts.filter((fact) => fact.status === view);
   const setStatus = (ids, status) => act(() => send("/facts/status", { ids, status }));
 
+  const drafts = data.facts.filter((fact) => fact.status === "draft");
+  const [approvingAll, setApprovingAll] = useState(false);
+
   const views = [
     ["draft", "To check"],
     ["approved", "Approved"],
@@ -65,6 +68,24 @@ function FactList({ data }) {
       {data.changes.length > 0 && <Changes changes={data.changes} />}
       <Chips label="Show" options={options} value={view} onChange={setView} />
       <Problem text={problem} />
+      {view === "draft" && drafts.length > 1 && (
+        <Note
+          action={
+            <Button look="main" onClick={() => setApprovingAll(true)}>
+              Approve all facts
+            </Button>
+          }
+        >
+          <b>{drafts.length} facts to check.</b> Matching only uses facts you approved.
+        </Note>
+      )}
+      {approvingAll && (
+        <ApproveAll
+          drafts={drafts}
+          entries={data.entries.filter((entry) => entry.status === "draft")}
+          onClose={() => setApprovingAll(false)}
+        />
+      )}
       {groups.length === 0 && (
         <p className="dim empty">
           {{ draft: "Nothing to check.", approved: "No approved facts yet.", removed: "Nothing removed." }[view]}
@@ -119,6 +140,51 @@ function FactList({ data }) {
       {editing?.fact && <EditFact fact={editing.fact} data={data} onClose={() => setEditing(null)} />}
       {editing?.entry && <EditEntry entry={editing.entry} kinds={data.kinds} onClose={() => setEditing(null)} />}
     </>
+  );
+}
+
+// Approve everything in one go. Facts with a warning wait, because something about them needs a look first.
+function ApproveAll({ drafts, entries, onClose }) {
+  const { say, refresh } = useApp();
+  const { act, problem, busy } = useAction();
+  const [withEntries, setWithEntries] = useState(false);
+  const ids = drafts.filter((fact) => !fact.warning).map((fact) => fact.id);
+  const left = drafts.length - ids.length;
+
+  const approve = () =>
+    act(async () => {
+      await send("/facts/status", { ids, status: "approved" });
+      if (withEntries) for (const entry of entries) await send(`/entries/${entry.id}/confirm`);
+      onClose();
+      say(`${count(ids.length, "fact")} approved`, "Undo", () =>
+        send("/facts/status", { ids, status: "draft" }).then(refresh, (error) => say(error.message)),
+      );
+    });
+
+  return (
+    <Dialog title={`Approve ${count(ids.length, "fact")}?`} onClose={onClose}>
+      <p>Approved facts can go on your resumes, so each one should be true and something you can explain.</p>
+      {left > 0 && <p>{count(left, "fact")} with a warning will stay under To check, so you can look at them first.</p>}
+      {entries.length > 0 && (
+        <label className="check">
+          <input type="checkbox" checked={withEntries} onChange={() => setWithEntries(!withEntries)} />
+          <span>
+            Also confirm {count(entries.length, "job, project or degree", "jobs, projects and degrees")}
+            <span className="dim small block">
+              Tick this if their titles and dates are right. Until you confirm them, they don’t count towards years of
+              experience or education.
+            </span>
+          </span>
+        </label>
+      )}
+      <Problem text={problem} />
+      <div className="buttons">
+        <Button look="main" disabled={busy || ids.length === 0} onClick={approve}>
+          Approve {ids.length}
+        </Button>
+        <Button onClick={onClose}>Cancel</Button>
+      </div>
+    </Dialog>
   );
 }
 
