@@ -7,6 +7,7 @@ jobs/job_reader.py: turns a pasted job post into details and a list of requireme
   4. Everything is saved for you to check. The post itself is kept word for word.
 
 For several posts pasted together, Claude first says which lines belong to which post, and code cuts them apart.
+Posts found by jobs/finder.py come through add_many as well, so every job is read and checked in the same way.
 """
 
 import re
@@ -125,6 +126,7 @@ class Post:
     link: str = ""
     problem: str = ""      # why it could not be saved, once that has been tried
     is_job: bool = True    # False for the rest of the paste, such as a website's menu
+    to_paste: bool = False   # True when its link couldn't be read, so you have to paste the text
 
 
 LINK_ONLY = re.compile(r"^https?://\S+$", re.IGNORECASE)
@@ -139,8 +141,7 @@ def split_posts(text: str, client=None) -> list[Post]:
     lines = [line.strip() for line in text.splitlines()]
     lines = [line for line in lines if line]
     if lines and all(LINK_ONLY.match(line) for line in lines):
-        raise FileProblem("These are only links, and the app doesn't open links. Open each job page, copy its text "
-                          "and paste that here. You can keep the link on the line above each post.")
+        raise FileProblem("These are only links. There is no job text here to cut into posts.")
     if len(" ".join(lines).split()) < config.MIN_JOB_WORDS:
         raise FileProblem("That is too short to hold full job posts. Copy all of the text of each job page.")
     if len(text) > config.MAX_PASTE_CHARS:

@@ -9,19 +9,19 @@ from db.database import session_scope
 from db.models import Setting
 
 
-def _get(name: str) -> str:
+def load_choice(name: str) -> str:
     with session_scope() as session:
         saved = session.get(Setting, name)
         return saved.value if saved else ""
 
 
-def _save(name: str, value: str) -> None:
+def save_choice(name: str, value: str) -> None:
     with session_scope() as session:
         session.merge(Setting(name=name, value=value))
 
 
 def current_model() -> str:
-    model = _get("model")
+    model = load_choice("model")
     # A model that has since been taken off the list is ignored.
     return model if model in config.PRICES else config.DEFAULT_MODEL
 
@@ -29,14 +29,14 @@ def current_model() -> str:
 def choose_model(model: str) -> None:
     if model not in config.PRICES:
         raise ValueError("Pick one of the models in the list.")
-    _save("model", model)
+    save_choice("model", model)
 
 
 def daily_limit() -> float:
-    return float(_get("daily_limit") or config.DAILY_BUDGET_USD)
+    return float(load_choice("daily_limit") or config.DAILY_BUDGET_USD)
 
 
 def set_daily_limit(dollars: float) -> None:
     if dollars <= 0:
         raise ValueError("The daily limit must be more than zero.")
-    _save("daily_limit", str(dollars))
+    save_choice("daily_limit", str(dollars))

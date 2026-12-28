@@ -5,7 +5,7 @@ import streamlit as st
 import config
 from ai.client import AIError, dollars, has_api_key
 from career.files import FileProblem
-from jobs import job_store, matching, tracker
+from jobs import finder, job_store, matching, tracker
 from jobs.job_reader import AlreadySaved, add_job, add_many, split_posts
 from screens.job_view import APPLY, STAGE_COLOURS, open_job, plain, show_job
 
@@ -34,15 +34,23 @@ def show_add_forms() -> None:
 def show_add_one() -> None:
     # A new key after each save gives an empty form. A failed try keeps what you pasted.
     turn = state.setdefault("job_form", 0)
+    link = st.text_input("Link to the job", key=f"job_link{turn}", placeholder="https://")
     text = st.text_area("Job post", height=180, key=f"job_text{turn}",
                         placeholder="Open the job page, copy all of its text and paste it here")
-    link = st.text_input("Link to the job (optional)", key=f"job_link{turn}", placeholder="https://",
-                         help="Kept so you can open the job when you apply. The app does not read it.")
+    st.caption("For Hiring Cafe, Greenhouse, Lever and Ashby the link is enough. For other sites, such as LinkedIn, "
+               "paste the text too.")
 
     def read(save_anyway: bool = False) -> None:
         try:
             with st.spinner("Reading the job post. This can take a minute..."):
-                job_id = add_job(text, link, save_anyway=save_anyway)
+                full_text = text
+                if link.strip() and not text.strip():
+                    post = finder.get_posts([link])[0]
+                    if post.problem:
+                        st.error(plain(post.problem))
+                        return
+                    full_text = post.text
+                job_id = add_job(full_text, link, save_anyway=save_anyway)
         except AlreadySaved as repeat:
             state.repeat = (str(repeat), repeat.job.id, text, link)
             st.rerun()
@@ -72,16 +80,19 @@ def show_add_several() -> None:
     if posts := state.get("found_posts"):
         show_found_posts(posts)
         return
-    st.write("Paste the text of several job pages one after another. Claude finds where each one starts, and you "
-             "check the list before anything is saved. Put a job's link on the line above it to keep it.")
+    st.write("Paste either a list of links, one on each line, or the text of several job pages one after another. "
+             "You check the list before anything is saved.")
+    st.caption("Links work for Hiring Cafe, Greenhouse, Lever and Ashby. With text, Claude finds where each job "
+               "starts. Put a job's link on the line above its text to keep it.")
     # Streamlit forgets a box's text while the box is off the page, so the paste is also kept in state.pasted.
     text = st.text_area("Job posts", state.get("pasted", ""), height=300, label_visibility="collapsed",
-                        placeholder="First job post\n\nSecond job post\n\nThird job post")
+                        placeholder="https://...\nhttps://...")
     if st.button("Find the jobs", type="primary", disabled=not has_api_key()):
         state.pasted = text
         try:
             with st.spinner("Looking for where each job starts..."):
-                state.found_posts = split_posts(text)
+                links = finder.only_links(text)
+                state.found_posts = finder.get_posts(links) if links else split_posts(text)
             st.rerun()
         except (AIError, FileProblem) as problem:
             st.error(str(problem))
@@ -91,21 +102,28 @@ def show_found_posts(posts) -> None:
     st.markdown(f"**Jobs found: {sum(post.is_job for post in posts)}**")
     st.write("Check that every job you pasted is here and holds one whole post. Untick any you don't want.")
     turn = state.setdefault("posts_turn", 0)
-    chosen = []
+    chosen, waiting = [], []
     # Long leftovers are listed as well, because one of them could be a job that Claude overlooked.
     listed = [post for post in posts if post.is_job or len(post.text.split()) >= config.MIN_JOB_WORDS]
     for number, post in enumerate(listed):
         with st.container(border=True):
             if not post.is_job:
                 st.caption("This doesn't look like a job. Tick it if it is one.")
-            if st.checkbox(plain(post.title), value=post.is_job, key=f"post{turn}_{number}"):
-                chosen.append(post)
+            ticked = st.checkbox(plain(post.title), value=post.is_job, key=f"post{turn}_{number}")
             if post.problem:
                 st.warning(plain(post.problem))
+            if post.to_paste:
+                post.text = st.text_area("Job post", post.text, key=f"post_text{turn}_{number}",
+                                         placeholder="Paste the text of this job here")
+            if ticked:
+                (chosen if post.text.strip() else waiting).append(post)
             post.link = st.text_input("Link (optional)", post.link, key=f"post_link{turn}_{number}",
                                       placeholder="https://")
-            with st.expander(f"Text ({len(post.text.split())} words)"):
-                st.text(post.text)
+            if not post.to_paste:
+                with st.expander(f"Text ({len(post.text.split())} words)"):
+                    st.text(post.text)
+    if waiting:
+        st.caption(f"Still without text: {len(waiting)}. They stay here until you paste it.")
     if short := [post for post in posts if post not in listed]:
         with st.expander("Other lines, not part of any job"):
             st.text("\n\n".join(post.text for post in short))
@@ -116,9 +134,10 @@ def show_found_posts(posts) -> None:
             saved, left = add_many(chosen, on_progress=lambda n, post: bar.progress(
                 n / len(chosen), f"Reading {n + 1} of {len(chosen)}: {plain(post.title)}"))
             state.posts_turn = turn + 1
+            left += waiting
             state.batch_result = f"Jobs saved: {len(saved)}."
             if left:
-                state.batch_result += f" Not saved: {len(left)}. The reasons are below."
+                state.batch_result += f" Not saved yet: {len(left)}. The reasons are below."
                 state.found_posts = left
             else:
                 del state.found_posts

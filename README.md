@@ -9,7 +9,8 @@ The rule behind it: **Claude proposes, code checks, you approve.** Every resume 
 | Page | What it does |
 |---|---|
 | Home | Shows what needs you next, reads your resume or a newer version of it, holds contact details, makes backups |
-| Tracker | Turns one or many pasted job posts into requirements, matches them with your facts, and follows each job from saved to offer |
+| Find jobs | Searches Hiring Cafe and the job lists of companies you follow, and saves the jobs you tick to the tracker |
+| Tracker | Turns one or many job links or pasted job posts into requirements, matches them with your facts, and follows each job from saved to offer |
 | Career facts | Check, edit, approve, add or remove facts, jobs and skills, and decide on differences in a newer resume |
 | Quick add | Turns a rough note, document or public GitHub repo into draft facts, after asking you questions |
 | Resume review | Points out weak bullets and asks a question to fix each one |
@@ -48,10 +49,17 @@ To try it without your own details, upload `examples/sample_resume.txt`, approve
 
 To get a newer version later: `git pull`, then run the `pip install` line again. If the database needs new columns, the app first puts a copy of it in `data/backups`, then adds them. Your data stays as it was.
 
+## Finding jobs
+
+A search asks [Hiring Cafe's official search for AI tools](https://hiringcafe.com/documentation/hiringcafe-claude-connector) once for each title and city, and reads the public job lists of the companies you follow on Greenhouse, Lever or Ashby. No account is needed and Claude isn't used, so it is free. The list to start with has companies that hire in India. You can change it on the page, and the cities in `config.py`.
+
+LinkedIn and X are not read. LinkedIn's terms don't allow programs to read its pages, and X charges for every post. The page has buttons that open a search there in your browser instead.
+
 ## Your data
 
 - Your database and uploaded files stay in the `data` folder on your PC. Git ignores that folder and `.env`, so they never go to GitHub.
 - Matching a job sends Claude your approved facts and their notes, along with the job's requirements.
+- A job search sends the site your job titles, cities, the days and the years of experience. Nothing about you is sent.
 - Text you ask Claude to work on is sent to the Claude API, with email addresses and phone numbers removed first. Your name, employers and everything else in the resume are sent. Answers in the answer bank are not.
 - The app keeps a record of what each Claude call cost, but not of the text.
 - To restore a backup, stop the app, unzip it, and copy `job_copilot.db` and `uploads` into the `data` folder.
@@ -77,7 +85,7 @@ Jobs you have applied to keep a copy of the match, the requirements and the resu
 | `config.py` | Every setting |
 | `screens/` | The screens. They show things and collect clicks |
 | `career/` | The real work: reading files, saving facts, checks, review, quick add, answers |
-| `jobs/` | Reading job posts, matching them with your facts, the fit score, and the tracker |
+| `jobs/` | Finding jobs on other sites, reading job posts, matching them with your facts, the fit score, and the tracker |
 | `ai/` | The only code that calls Claude, plus its prompts in plain text files |
 | `db/` | The database tables and saved settings |
 | `tests/` | Automatic checks |

@@ -54,3 +54,30 @@ IMPORTANCE_WEIGHTS = {"must": 3, "nice": 1}
 # --- Tracker -------------------------------------------------------------------------
 JOBS_PER_PAGE = 20
 FOLLOW_UP_DAYS = 7                             # after applying, the app suggests following up this many days later
+
+# --- Find jobs -----------------------------------------------------------------------
+SEARCH_TITLES = ["Product analyst", "Data analyst", "Business analyst"]      # what the search starts with
+# "place" is how Hiring Cafe wants the city written (it also covers about 50 miles around it).
+# "names" are what companies call it.
+CITIES = {
+    "Bengaluru": {"place": "Bengaluru, Karnataka, India", "names": ["bengaluru", "bangalore"]},
+    "Delhi NCR": {"place": "Gurugram, Haryana, India", "names": ["gurugram", "gurgaon", "delhi", "noida"]},
+    "Mumbai": {"place": "Mumbai, Maharashtra, India", "names": ["mumbai"]},
+    "Hyderabad": {"place": "Hyderabad, Telangana, India", "names": ["hyderabad"]},
+    "Pune": {"place": "Pune, Maharashtra, India", "names": ["pune"]},
+}
+# Companies with a public job list and jobs in India. You can follow others in the app.
+COMPANIES = {
+    "ashby/atlan": "Atlan", "ashby/sarvam": "Sarvam",
+    "greenhouse/couchbaseinc": "Couchbase", "greenhouse/databricks": "Databricks", "greenhouse/druva": "Druva",
+    "greenhouse/gitlab": "GitLab", "greenhouse/glance": "Glance", "greenhouse/groww": "Groww",
+    "greenhouse/hackerrank": "HackerRank", "greenhouse/inmobi": "InMobi", "greenhouse/mongodb": "MongoDB",
+    "greenhouse/okta": "Okta", "greenhouse/razorpaysoftwareprivatelimited": "Razorpay",
+    "greenhouse/rubrik": "Rubrik", "greenhouse/stripe": "Stripe", "greenhouse/twilio": "Twilio",
+    "lever/fampay": "FamPay", "lever/hevodata": "Hevo Data", "lever/meesho": "Meesho",
+    "lever/mindtickle": "MindTickle", "lever/paytm": "Paytm", "lever/zeta": "Zeta",
+}
+MAX_SEARCHES = 25                              # titles times cities, to stay polite to Hiring Cafe
+MAX_LINKS = 30                                 # links read in one go
+SITES_AT_ONCE = 4
+SITE_TIMEOUT = 30                              # seconds
