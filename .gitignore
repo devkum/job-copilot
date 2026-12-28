@@ -22,3 +22,6 @@ __pycache__/
 .idea/
 Thumbs.db
 .DS_Store
+
+# The tools for building the screens. "npm install" in the web folder gets them
+web/node_modules/

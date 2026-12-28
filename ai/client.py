@@ -120,11 +120,6 @@ def give_to_job(usage_ids: list[int], job_id: int) -> None:
             session.get(AIUsage, usage_id).job_id = job_id
 
 
-def dollars(amount: float) -> str:
-    """Small amounts need more decimals: $0.0021, but $1.25. The backslash stops Streamlit reading $ as maths."""
-    return f"\\${amount:.2f}" if amount >= 0.1 or amount == 0 else f"\\${max(amount, 0.0001):.4f}"
-
-
 # --- Calling Claude ------------------------------------------------------------------
 
 def has_api_key() -> bool:

@@ -8,7 +8,7 @@ Two rules matter here:
 """
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -50,6 +50,7 @@ class TrackedJob:
     skills_shown: int = 0           # how many of those your approved facts name. Code works this out for free
     matched: bool = False
     cost: float = 0.0
+    levels: list[tuple[str, str | None]] = field(default_factory=list)   # (importance, level) of each requirement
 
     @property
     def label(self) -> str:
@@ -67,13 +68,14 @@ class TrackedJob:
 
 def list_tracked() -> list[TrackedJob]:
     """
-    Every job that hasn't been removed, newest first. The page needs this on every click, so it reads
+    Every job that hasn't been removed, newest first. The Tracker needs this after every click, so it reads
     a few whole tables once instead of asking the database about each job. That stays quick with thousands of jobs.
     """
     with session_scope() as session:
         jobs = session.execute(select(
             Job.id, Job.title, Job.company, Job.location, Job.stage, Job.status, Job.warning, Job.created_at,
-            Job.applied_on, Job.applied_fit, Job.next_step, Job.next_step_on, Job.notes, Job.matched_facts)
+            Job.applied_on, Job.applied_fit, Job.next_step, Job.next_step_on, Job.notes, Job.matched_facts,
+            Job.applied_record)
             .where(Job.status != REMOVED).order_by(Job.id.desc())).all()
         requirements = session.execute(
             select(Requirement.job_id, Requirement.importance, Requirement.skills, Match.id, Match.level)
@@ -107,12 +109,14 @@ def list_tracked() -> list[TrackedJob]:
             checked=job.status == CHECKED, warning=job.warning, saved_on=job.created_at.date(),
             applied_on=job.applied_on, next_step=job.next_step, next_step_on=job.next_step_on, fit=job.applied_fit,
             search_text=" ".join((job.title, job.company, job.location, job.notes)).lower(),
-            cost=costs.get(job.id, 0.0))
+            cost=costs.get(job.id, 0.0),
+            levels=[(r["importance"], r["level"]) for r in applied_record(job).get("requirements", [])])
         if row.is_open:
             wanted = by_job.get(job.id, [])
             score = matching.score_of([(r.importance, r.level) for r in wanted])
             changes = matching.changes_since(job.matched_facts, marks)
             skills = {s.lower(): s for r in wanted for s in r.skills.splitlines()}.values()
+            row.levels = [(r.importance, r.level) for r in wanted]
             row.fit = score.percent if score else None
             row.matched = any(r.level for r in wanted)
             row.to_match = sum(matching.needs_matching(r.level, cited.get(r.id, set()), changes) for r in wanted)
@@ -157,7 +161,7 @@ def history(job_id: int) -> list[JobEvent]:
 # --- Applying --------------------------------------------------------------------------
 
 def requirement_rows(job: Job) -> list[dict]:
-    """A job's requirements and matches as plain data. The page draws these, and applying saves a copy of them."""
+    """A job's requirements and matches as plain data. The screen draws these, and applying saves a copy of them."""
     rows = []
     for r in job.requirements:
         row = {"wording": r.wording, "job_text": r.job_text, "importance": r.importance, "kind": r.kind,

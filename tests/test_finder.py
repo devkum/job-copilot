@@ -5,14 +5,11 @@ from datetime import date, timedelta
 
 import pytest
 import requests
-from streamlit.testing.v1 import AppTest
 
 import config
-from jobs import finder, job_reader, job_store, sources
+from jobs import finder, sources
 from jobs.finder import Search
 from jobs.sources import SiteProblem
-from tests.conftest import PretendClaude
-from tests.test_jobs import POST, reading
 
 TODAY = date.today()
 ID = "0a1b2c3d-0000-4000-8000-00000000000"      # a job ID on Lever and Ashby, once a digit is added
@@ -160,21 +157,17 @@ def test_following_a_company(web):
     assert finder.followed() == {}
 
 
-def test_the_page_from_search_to_tracker(web, monkeypatch):
-    """Click through the real page: search, tick, save. Then the same job is marked as saved."""
-    detail = "# " + cafe_job() + "\n## Full description\n" + POST
-    web["hiringcafe"] = lambda params: detail if params["name"] == "get_job_details" else cafe(cafe_job())(params)
-    real_add = job_reader.add_job
-    monkeypatch.setattr(job_reader, "add_job", lambda text, link, client=None: real_add(
-        text, link, client=PretendClaude(reading())))
-
-    page = AppTest.from_file(str(config.PROJECT_ROOT / "app.py"), default_timeout=20).run()
-    page.switch_page("screens/find_jobs.py").run()
-    next(b for b in page.button if b.label == "Search").click().run()
-    assert not page.exception and any("Jobs found: 1" in m.value for m in page.markdown)
-    page.checkbox[0].check().run()
-    next(b for b in page.button if b.label == "Save 1 to the tracker").click().run()
-    assert not page.exception
-    job, = job_store.list_jobs()
-    assert job.title == "Data Analyst" and job.url.startswith(CAFE_LINK) and "Strong SQL is required." in job.text
-    assert page.checkbox[0].disabled and any("In your tracker" in c.value for c in page.caption)
+def test_places_you_typed_yourself(web, monkeypatch):
+    monkeypatch.setattr(config, "COMPANIES", {"greenhouse/samplepay": "Sample Pay"})
+    web["hiringcafe"] = cafe(cafe_job())
+    web["greenhouse"] = {"jobs": [
+        greenhouse_job(1, place="Berlin, Germany"), greenhouse_job(2, title="Senior Product Analyst", place="Germany"),
+        greenhouse_job(3, title="Product Analyst II", place="Munich, Germany")]}
+    results = finder.search_jobs(Search(["Product analyst", "Data analyst"], ["  Berlin,  Germany"]))
+    assert {j.job_id for j in results.listings if j.site == "greenhouse"} == {"1", "2"}
+    # Hiring Cafe is asked for the place as you typed it, and its answer is trusted.
+    assert web["asked"][0][1]["params"]["arguments"]["location"] == "Berlin, Germany"
+    assert any(j.site == "hiringcafe" for j in results.listings)
+    assert finder.last_search().cities == ["Berlin, Germany"]
+    assert finder.place_fits("Remote - Europe", ["Remote"]) and not finder.place_fits("Pune, India", ["Remote"])
+    assert finder.place_fits("Pune, India", ["Pune", "Singapore"]) and not finder.place_fits("Oslo", ["Pune", "Singapore"])

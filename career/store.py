@@ -1,7 +1,7 @@
 """
 career/store.py: saves and loads jobs, facts, skills and contact details.
 
-The pages call these functions instead of touching the database themselves.
+The screens call these functions instead of touching the database themselves.
 """
 
 from datetime import datetime

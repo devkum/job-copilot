@@ -28,7 +28,7 @@ from db.models import DRAFT, REMOVED, Evidence, Experience, Skill, SourceDocumen
 
 @dataclass
 class ReadingReport:
-    """What happened, for the page to show."""
+    """What happened, for the screen to show."""
     new_facts: int = 0
     already_saved: int = 0
     new_skills: int = 0
