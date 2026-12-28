@@ -1,0 +1,314 @@
+// Search several sites at once, tick the jobs you like and save them to the tracker.
+import { useState } from "react";
+import { send } from "../api.js";
+import { go, useAction, useApp, useData, useRemembered } from "../hooks.js";
+import { Button, Dialog, Field, Loading, Note, OutLink, Problem, Tag, TagInput } from "../parts.jsx";
+import { count, joined, money, shortDay } from "../words.js";
+
+const AT_ONCE = 30; // results shown before "Show more"
+
+export default function Find({ hasKey }) {
+  const { data, problem } = useData("/find");
+  const { tasks, startTask, forgetTask, say } = useApp();
+  const [picked, setPicked] = useRemembered("find.picked", {}); // the ticked jobs, by link
+  const [companiesOpen, setCompaniesOpen] = useState(false);
+  const { act, problem: saveProblem } = useAction();
+  if (!data)
+    return (
+      <div className="page">
+        <h1>Find jobs</h1>
+        <Loading problem={problem} />
+      </div>
+    );
+
+  const results = tasks.search?.result;
+  const saving = tasks["save-found"];
+  const left = saving?.result?.left || [];
+  const chosen = Object.values(picked);
+
+  const save = () =>
+    act(async () => {
+      await startTask("/find/save", { listings: chosen }, (result) => {
+        if (result.saved) say(`${count(result.saved, "job")} saved`, "Open the Tracker", () => go("tracker"));
+      });
+      setPicked({});
+    });
+
+  return (
+    <div className="page">
+      <div className="head">
+        <h1>Find jobs</h1>
+        <Button onClick={() => setCompaniesOpen(true)}>
+          Companies you follow: {Object.keys(data.companies).length}
+        </Button>
+      </div>
+      <SearchForm data={data} />
+
+      {left.length > 0 && (
+        <Note look="warn" action={<Button onClick={() => forgetTask("save-found")}>Hide</Button>}>
+          <h3>Not saved: {left.length}</h3>
+          {left.map((post) => (
+            <p key={post.link || post.title}>
+              <a href={/^https?:/.test(post.link) ? post.link : undefined} target="_blank" rel="noreferrer">
+                {post.title}
+              </a>
+              : {post.problem}
+            </p>
+          ))}
+        </Note>
+      )}
+
+      {results && (
+        <Results
+          key={results.listings[0]?.link}
+          results={results}
+          savedLinks={data.saved_links}
+          picked={picked}
+          setPicked={setPicked}
+        />
+      )}
+
+      {chosen.length > 0 && (
+        <div className="savebar">
+          <div>
+            <h3>{count(chosen.length, "job")} ticked</h3>
+            <span className="dim small">
+              Claude reads each one when you save. Roughly {money(chosen.length * data.cost_each)} in total.
+            </span>
+            <Problem text={saveProblem} />
+          </div>
+          <div className="buttons">
+            <Button look="ghost" onClick={() => setPicked({})}>
+              Untick all
+            </Button>
+            <Button look="main" disabled={!hasKey || saving?.running} onClick={save}>
+              Save to the tracker
+            </Button>
+          </div>
+        </div>
+      )}
+      {companiesOpen && <Companies companies={data.companies} onClose={() => setCompaniesOpen(false)} />}
+    </div>
+  );
+}
+
+// --- What to search for ------------------------------------------------------------------------
+
+function SearchForm({ data }) {
+  const { tasks, startTask } = useApp();
+  const { act, problem } = useAction();
+  const [changed, setChanged] = useRemembered("find.search", {}); // only what differs from your last search
+  const wanted = { ...data.search, ...changed };
+  const set = (field) => (value) => setChanged({ ...changed, [field]: value });
+
+  const searches = wanted.titles.length * wanted.cities.length;
+  const tooMany = searches > data.max_searches;
+  const search = (event) => {
+    event.preventDefault();
+    act(() => startTask("/find/search", { ...wanted, max_years: Number(wanted.max_years), days: Number(wanted.days) }));
+  };
+
+  return (
+    <form className="search" onSubmit={search}>
+      <TagInput
+        label="Roles"
+        values={wanted.titles}
+        onChange={set("titles")}
+        suggestions={data.titles}
+        placeholder="Type a job title and press Enter"
+      />
+      <TagInput
+        label="Places"
+        values={wanted.cities}
+        onChange={set("cities")}
+        suggestions={data.places}
+        placeholder="Type a city, a country or Remote, and press Enter"
+      />
+      <div className="search-end">
+        <Field label="Posted in the last">
+          <select value={wanted.days} onChange={(event) => set("days")(event.target.value)}>
+            {[...new Set([1, 3, 7, 14, 30, 60, 90, Number(wanted.days)])]
+              .sort((a, b) => a - b)
+              .map((days) => (
+                <option key={days} value={days}>
+                  {count(days, "day")}
+                </option>
+              ))}
+          </select>
+        </Field>
+        <Field label="Years of experience, at most">
+          <input
+            type="number"
+            min="0"
+            max="30"
+            required
+            value={wanted.max_years}
+            onChange={(event) => set("max_years")(event.target.value)}
+          />
+        </Field>
+        <Button look="main" type="submit" disabled={!searches || tooMany || tasks.search?.running}>
+          {tasks.search?.running ? "Searching…" : "Search"}
+        </Button>
+      </div>
+      {tooMany ? (
+        <Problem
+          text={`${wanted.titles.length} roles times ${wanted.cities.length} places is ${searches} searches, and the limit is ${data.max_searches}. Remove some.`}
+        />
+      ) : (
+        <p className="dim small">
+          Searches Hiring Cafe and the companies you follow. It’s free, because Claude isn’t used. Only Hiring Cafe
+          checks the years.
+        </p>
+      )}
+      <Problem text={problem} />
+      <details>
+        <summary>LinkedIn, X and Naukri</summary>
+        <p className="dim">
+          The app doesn’t read these sites. The buttons open a search there in your browser. When you like a job, look
+          for it on the company’s own site, or paste its text into the Tracker.
+        </p>
+        <div className="buttons">
+          {Object.entries(data.other_sites).map(([site, link]) => (
+            <OutLink key={site} to={link}>
+              Search {site}
+            </OutLink>
+          ))}
+        </div>
+      </details>
+    </form>
+  );
+}
+
+// --- What was found ----------------------------------------------------------------------------
+
+function Results({ results, savedLinks, picked, setPicked }) {
+  const [words, setWords] = useState("");
+  const [similar, setSimilar] = useState(false);
+  const [limit, setLimit] = useState(AT_ONCE);
+
+  const all = similar ? [...results.listings, ...results.similar] : results.listings;
+  const found = all.filter((job) =>
+    words
+      .toLowerCase()
+      .split(/\s+/)
+      .every((word) => `${job.title} ${job.company} ${job.location}`.toLowerCase().includes(word)),
+  );
+  const toggle = (job) => {
+    const { [job.link]: had, ...others } = picked;
+    setPicked(had ? others : { ...picked, [job.link]: job });
+  };
+
+  return (
+    <section>
+      <div className="head">
+        <h2>{count(found.length, "job")} found</h2>
+        <span className="dim small">Closest titles first, then the newest</span>
+      </div>
+      <div className="tools">
+        <input
+          type="search"
+          aria-label="Filter the results"
+          placeholder="Filter by title, company or place"
+          value={words}
+          onChange={(event) => setWords(event.target.value)}
+        />
+        {results.similar.length > 0 && (
+          <label className="check">
+            <input type="checkbox" checked={similar} onChange={() => setSimilar(!similar)} /> Include{" "}
+            {results.similar.length} with other titles
+          </label>
+        )}
+      </div>
+      {results.problems.length > 0 && (
+        <details className="warn">
+          <summary>{count(results.problems.length, "search", "searches")} didn’t work</summary>
+          {results.problems.map((problem) => (
+            <p key={problem} className="small">
+              {problem}
+            </p>
+          ))}
+        </details>
+      )}
+      {found.length === 0 && <p className="dim empty">Nothing here. Try more roles or places, or more days.</p>}
+      {found.slice(0, limit).map((job) => {
+        const saved = savedLinks.includes(job.same_link);
+        return (
+          <div className="result" key={job.link}>
+            <label>
+              <input
+                type="checkbox"
+                checked={saved || Boolean(picked[job.link])}
+                disabled={saved}
+                onChange={() => toggle(job)}
+              />
+              <span>
+                <h3>{job.title}</h3>
+                <span className="dim small clip">{joined([job.company, job.location])}</span>
+                <span className="dim small">
+                  {joined([job.posted && `Posted ${shortDay(job.posted)}`, job.site_name], " on ")}
+                </span>
+                {job.summary && <span className="small clip two">{job.summary}</span>}
+              </span>
+            </label>
+            <div className="result-end">
+              {saved && <Tag look="blue">In your tracker</Tag>}
+              <OutLink to={job.link}>View post</OutLink>
+            </div>
+          </div>
+        );
+      })}
+      {found.length > limit && <Button onClick={() => setLimit(limit + AT_ONCE)}>Show more</Button>}
+    </section>
+  );
+}
+
+// --- Companies you follow ------------------------------------------------------------------------
+
+function Companies({ companies, onClose }) {
+  const [link, setLink] = useState("");
+  const { act, problem, busy } = useAction();
+  const follow = async (event) => {
+    event.preventDefault();
+    if (await act(() => send("/find/follow", { link }))) setLink("");
+  };
+  return (
+    <Dialog title="Companies you follow" onClose={onClose}>
+      <p className="dim">
+        Every search also reads the job lists of these companies. To add one, open its careers page and copy the link.
+        It works if the link contains greenhouse.io, lever.co or ashbyhq.com.
+      </p>
+      <form className="inline" onSubmit={follow}>
+        <Field label="Link to the company’s job list">
+          <input
+            value={link}
+            placeholder="https://jobs.lever.co/company"
+            onChange={(event) => setLink(event.target.value)}
+          />
+        </Field>
+        <Button look="main" type="submit" disabled={busy || !link.trim()}>
+          Follow
+        </Button>
+      </form>
+      <Problem text={problem} />
+      <div>
+        {Object.entries(companies)
+          .sort((a, b) => a[1].localeCompare(b[1]))
+          .map(([board, name]) => (
+            <div className="line" key={board}>
+              <span>
+                {name} <span className="dim small">{board.split("/")[0]}</span>
+              </span>
+              <Button
+                look="ghost"
+                disabled={busy}
+                aria-label={`Stop following ${name}`}
+                onClick={() => act(() => send("/find/unfollow", { boards: [board] }))}
+              >
+                Remove
+              </Button>
+            </div>
+          ))}
+      </div>
+    </Dialog>
+  );
+}

@@ -1,7 +1,7 @@
 """
 jobs/finder.py: finds jobs for you to look through, and gets the full text of the ones you pick.
 
-A search asks Hiring Cafe once for every title and city, and reads the job list of every company you follow.
+A search asks Hiring Cafe once for every title and place, and reads the job list of every company you follow.
 Code then drops what doesn't fit, merges repeats and marks what you already saved. Claude is not used, so a
 search is free. It only starts costing something when you save jobs, because Claude then reads each one.
 """
@@ -30,7 +30,7 @@ from jobs.sources import Listing, SiteProblem
 class Search:
     """What you are looking for. The app remembers the last one."""
     titles: list[str] = field(default_factory=lambda: list(config.SEARCH_TITLES))
-    cities: list[str] = field(default_factory=lambda: list(config.CITIES))
+    cities: list[str] = field(default_factory=lambda: list(config.CITIES))      # or any place you typed yourself
     days: int = 30
     max_years: int = 5
 
@@ -44,9 +44,7 @@ class Results:
 
 def last_search() -> Search:
     saved = load_choice("search")
-    search = Search(**json.loads(saved)) if saved else Search()
-    search.cities = [city for city in search.cities if city in config.CITIES]
-    return search
+    return Search(**json.loads(saved)) if saved else Search()
 
 
 # --- Companies you follow --------------------------------------------------------------
@@ -96,28 +94,43 @@ def title_is_close(title: str, wanted: list[str]) -> bool:
 
 
 def place_fits(location: str, cities: list[str]) -> bool:
-    """A job that only says India could be in any of your cities, so it stays in."""
+    """A job that only says India could be in any of your Indian cities, so it stays in."""
     place = location.lower()
-    names = [name for city in cities for name in config.CITIES[city]["names"]]
+    typed = [city.lower() for city in cities if city not in config.CITIES]      # such as "berlin, germany"
+    for city in typed:
+        name, country = city.split(",")[0].strip(), city.split(",")[-1].strip()
+        if _words(name) <= _words(place) or place.strip() == country:
+            return True
+    if len(typed) == len(cities):
+        return False
+    names = [name for city in cities if city in config.CITIES for name in config.CITIES[city]["names"]]
     if any(name in place for name in names):
         return True
     other_city = any(name in place for city in config.CITIES.values() for name in city["names"])
     return bool(re.search(r"\bindia\b", place)) and not other_city and place.count(",") < 2
 
 
+def _ask_hiring_cafe(title: str, city: str, search: Search) -> list[Listing]:
+    if city not in config.CITIES:
+        # Hiring Cafe knows which places a job covers, even when it says "Germany or Europe", so trust its answer.
+        return sources.search_hiring_cafe(title, city, search.days, search.max_years)
+    found = sources.search_hiring_cafe(title, config.CITIES[city]["place"], search.days, search.max_years)
+    return [job for job in found if place_fits(job.location, search.cities)]
+
+
 def search_jobs(search: Search, on_progress=None) -> Results:
     """Ask every site, a few at a time. One site failing doesn't stop the others."""
     search.titles = [title for title in dict.fromkeys(" ".join(t.split()) for t in search.titles) if title]
+    search.cities = [city for city in dict.fromkeys(" ".join(c.split()) for c in search.cities) if city]
     if not search.titles or not search.cities:
-        raise SiteProblem("Enter at least one job title and pick at least one city.")
+        raise SiteProblem("Enter at least one job title and one place.")
     save_choice("search", json.dumps(asdict(search)))
 
-    questions = [(f"Hiring Cafe, {title} in {city}", sources.search_hiring_cafe,
-                  (title, config.CITIES[city]["place"], search.days, search.max_years))
+    questions = [(f"Hiring Cafe, {title} in {city}", _ask_hiring_cafe, (title, city, search))
                  for title in search.titles for city in search.cities]
     if len(questions) > config.MAX_SEARCHES:
-        raise SiteProblem(f"That is {len(questions)} searches (titles times cities) and the limit is "
-                          f"{config.MAX_SEARCHES}. Pick fewer titles or cities.")
+        raise SiteProblem(f"That is {len(questions)} searches (titles times places) and the limit is "
+                          f"{config.MAX_SEARCHES}. Pick fewer titles or places.")
     questions += [(name, sources.company_jobs, (board, name)) for board, name in followed().items()]
 
     def answer(question):
@@ -146,9 +159,11 @@ def _sort_out(found: list[Listing], problems: list[str], search: Search) -> Resu
     kept: dict[tuple, Listing] = {}
     # A company's own list comes first, so that copy wins over the same job on Hiring Cafe.
     for job in sorted(found, key=lambda job: job.site == "hiringcafe"):
-        if job.posted and job.posted < oldest or not place_fits(job.location, search.cities):
+        if job.posted and job.posted < oldest:
             continue
-        if job.site != "hiringcafe" and not title_fits(job.title, search.titles):
+        # Hiring Cafe was asked for these titles and places. A company's list holds all of its jobs.
+        if job.site != "hiringcafe" and not (
+                title_fits(job.title, search.titles) and place_fits(job.location, search.cities)):
             continue
         company = re.sub(r"\b(inc|ltd|limited|pvt|private)\b|\W", "", job.company.lower())
         kept.setdefault((company, " ".join(re.findall(r"\w+", job.title.lower()))), job)

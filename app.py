@@ -1,63 +1,39 @@
 """
-app.py: starts Job Copilot. Run it with:
+app.py: starts Job Copilot. Double-click start.bat, or run:
 
-    streamlit run app.py
+    python app.py
 
-This file only sets up the menu. Each screen is its own file in the screens folder.
-(Don't rename that folder to "pages". Streamlit treats a folder with that name as the menu and can skip this file.)
-Streamlit re-runs a page from top to bottom on every click, so anything that must last
-is saved in the database, and Claude is only called inside a button click.
+It starts a small web server on this PC and opens the app in your browser. Keep the black window open while you use
+the app. Closing it stops the app.
 """
 
-import streamlit as st
+import socket
+import threading
+import webbrowser
 
-from ai.client import dollars, spent_today
-from career.answers import add_starter_questions
-from db import database
-from db.settings import choose_model, current_model, daily_limit
-from jobs.matching import keep_old_matches
+import uvicorn
 
 import config
 
-st.set_page_config(page_title="Job Copilot", page_icon=":material/work:", layout="wide")
+ADDRESS = f"http://localhost:{config.PORT}"
 
 
-@st.cache_resource
-def open_database():
-    """Runs once when the app starts, not on every click."""
-    database.connect()
-    add_starter_questions()
-    keep_old_matches()
+def already_running() -> bool:
+    with socket.socket() as door:
+        return door.connect_ex(("127.0.0.1", config.PORT)) == 0
 
 
-open_database()
+def main() -> None:
+    if already_running():
+        print(f"Something is already running at {ADDRESS}, probably Job Copilot in another window.\n"
+              "To start it again, for example after an update, close that window first.")
+        webbrowser.open(ADDRESS)
+        return
+    print(f"Job Copilot is starting at {ADDRESS}\nClose this window to stop it.")
+    threading.Timer(1.5, webbrowser.open, [ADDRESS]).start()
+    # 127.0.0.1 is this PC itself. Other devices on your network can't open the app.
+    uvicorn.run("api.server:app", host="127.0.0.1", port=config.PORT, log_level="warning")
 
-st.html("""<style>
-.block-container {max-width: 1080px; padding-top: 3rem;}
-h1 {font-size: 1.9rem !important;}
-[data-testid='InputInstructions'] {display: none;}
-</style>""")
 
-page = st.navigation([
-    st.Page("screens/home.py", title="Home", icon=":material/home:", default=True),
-    st.Page("screens/find_jobs.py", title="Find jobs", icon=":material/search:"),
-    st.Page("screens/tracker.py", title="Tracker", icon=":material/work:"),
-    st.Page("screens/career_facts.py", title="Career facts", icon=":material/fact_check:"),
-    st.Page("screens/quick_add.py", title="Quick add", icon=":material/add_circle:"),
-    st.Page("screens/resume_review.py", title="Resume review", icon=":material/rate_review:"),
-    st.Page("screens/answer_bank.py", title="Answer bank", icon=":material/question_answer:"),
-    st.Page("screens/costs.py", title="Costs", icon=":material/payments:"),
-])
-
-# The model is picked before the page runs, so the page's cost estimates use it straight away.
-with st.sidebar:
-    models = list(config.PRICES)
-    model = st.selectbox("Claude model", models, index=models.index(current_model()),
-                         format_func=lambda m: config.MODEL_NAMES.get(m, m),
-                         help="Used for everything from the next click on. The app remembers your choice.")
-    if model != current_model():
-        choose_model(model)
-    spending = st.empty()
-
-page.run()
-spending.caption(f"Claude today: {dollars(spent_today())} of {dollars(daily_limit())}")
+if __name__ == "__main__":
+    main()

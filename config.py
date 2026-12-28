@@ -10,6 +10,9 @@ DATA_DIR = PROJECT_ROOT / "data"               # private, never goes to GitHub
 DATABASE_PATH = DATA_DIR / "job_copilot.db"
 UPLOADS_DIR = DATA_DIR / "uploads"
 PROMPTS_DIR = PROJECT_ROOT / "ai" / "prompts"
+SCREENS_DIR = PROJECT_ROOT / "web" / "dist"    # the screens, ready for the browser
+
+PORT = 8600                                    # the app's address is http://localhost:8600
 
 # --- Uploads -------------------------------------------------------------------------
 ALLOWED_FILE_TYPES = ["docx", "pdf", "txt", "md"]
@@ -18,7 +21,7 @@ MAX_TEXT_CHARS = 60_000                        # about 20 pages; longer files ar
 MAX_PASTE_CHARS = 120_000                      # several job posts pasted together, about 20 of them
 
 # --- Claude --------------------------------------------------------------------------
-DEFAULT_MODEL = "claude-haiku-5-5"             # used until you pick another one in the app's sidebar
+DEFAULT_MODEL = "claude-haiku-5-5"             # used until you pick another one in the app's menu
 EFFORT = "medium"                              # how hard Claude thinks: low, medium or high
 MAX_REPLY_TOKENS = 16_000                      # a token is roughly 3/4 of a word
 FORMAT_RETRIES = 1                             # ask again this many times if a reply is unusable
@@ -52,13 +55,16 @@ LEVEL_POINTS = {"strong": 1.0, "partial": 0.5, "gap": 0.0}
 IMPORTANCE_WEIGHTS = {"must": 3, "nice": 1}
 
 # --- Tracker -------------------------------------------------------------------------
-JOBS_PER_PAGE = 20
 FOLLOW_UP_DAYS = 7                             # after applying, the app suggests following up this many days later
 
 # --- Find jobs -----------------------------------------------------------------------
 SEARCH_TITLES = ["Product analyst", "Data analyst", "Business analyst"]      # what the search starts with
-# "place" is how Hiring Cafe wants the city written (it also covers about 50 miles around it).
-# "names" are what companies call it.
+MORE_TITLES = ["Senior data analyst", "Strategy analyst", "Growth analyst", "Operations analyst",
+               "Product strategy", "Operations strategy"]                   # offered next to the ones above
+MORE_PLACES = ["Remote", "Dubai, United Arab Emirates", "Singapore", "London, United Kingdom", "Berlin, Germany"]
+# You can type any other city or country in the app. These Indian cities have extra names listed, because
+# companies write them in different ways. "place" is how Hiring Cafe wants the city written (it also covers
+# about 50 miles around it), and "names" are what companies call it.
 CITIES = {
     "Bengaluru": {"place": "Bengaluru, Karnataka, India", "names": ["bengaluru", "bangalore"]},
     "Delhi NCR": {"place": "Gurugram, Haryana, India", "names": ["gurugram", "gurgaon", "delhi", "noida"]},
@@ -77,7 +83,7 @@ COMPANIES = {
     "lever/fampay": "FamPay", "lever/hevodata": "Hevo Data", "lever/meesho": "Meesho",
     "lever/mindtickle": "MindTickle", "lever/paytm": "Paytm", "lever/zeta": "Zeta",
 }
-MAX_SEARCHES = 25                              # titles times cities, to stay polite to Hiring Cafe
+MAX_SEARCHES = 25                              # titles times places, to stay polite to Hiring Cafe
 MAX_LINKS = 30                                 # links read in one go
 SITES_AT_ONCE = 4
 SITE_TIMEOUT = 30                              # seconds
