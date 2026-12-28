@@ -1,0 +1,19 @@
+[browser]
+gatherUsageStats = false
+
+[server]
+# Only this PC can open the app. Other devices on your network cannot.
+address = "localhost"
+maxUploadSize = 5
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+primaryColor = "#2F5D50"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F5F6F4"
+textColor = "#1E2422"
+borderColor = "#DFE3E0"
+baseRadius = "0.5rem"
+showWidgetBorder = true
