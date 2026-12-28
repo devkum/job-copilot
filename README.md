@@ -1,6 +1,6 @@
 # Job Copilot
 
-A personal app that turns a job description into a truthful, tailored resume and keeps track of applications. It runs only on your own PC.
+An app for your own job search. The aim is to turn a job description into a truthful, tailored resume and keep track of applications. It is being built in steps, and runs only on your own PC with your own Claude API key.
 
 The rule behind it: **Claude proposes, code checks, you approve.** Every resume bullet will have to point to a fact you approved.
 
@@ -16,9 +16,9 @@ The rule behind it: **Claude proposes, code checks, you approve.** Every resume 
 
 Next come job matching, tailoring, Word export, then applying and tracking.
 
-## Set it up (once, on Windows)
+## Set it up (once)
 
-You need Python 3.11 or newer and git. In VS Code, open **Terminal > New Terminal** in the folder where you keep projects, and run these one at a time:
+You need Python 3.11 or newer, git and a [Claude API key](https://platform.claude.com). These commands are for Windows. On Mac or Linux, use `.venv/bin/python` instead of `.venv\Scripts\python`, and `cp` instead of `copy`. In VS Code, open **Terminal > New Terminal** in the folder where you keep projects, and run these one at a time:
 
 ```powershell
 git clone https://github.com/devkum/job-copilot.git
@@ -41,6 +41,8 @@ Open `.env` and replace `your-key-here` with your Claude API key. Then check it:
 ```
 
 It opens at http://localhost:8501. Press Ctrl+C in the terminal to stop it.
+
+To try it without your own details, upload `examples/sample_resume.txt`. The person in it is made up.
 
 To get a newer version later: `git pull`, then run the `pip install` line again.
 

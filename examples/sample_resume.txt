@@ -1,0 +1,22 @@
+Asha Example
+Data Analyst
+Pune, India   asha@example.com   +91 98765 43210   linkedin.com/in/asha-example
+
+Summary
+Made-up resume for trying the app. Data analyst with two years of experience in retail reporting.
+
+Skills
+Data: SQL, Python, Tableau, Excel
+Business: stakeholder management
+
+Experience
+Data Analyst (Acme Foods)   Pune, India   03/2022 - 04/2024
+Reporting
+- Built a sales dashboard in SQL and Tableau that cut weekly reporting from 5 hours to 1.
+- Trained three new analysts on the reporting process.
+Pricing: a two-year programme
+- Supported the pricing team with Python scripts that compared competitor prices.
+- Did various analyses for managers.
+
+Education
+B.Sc. Statistics (Example University)   2019 - 2022
