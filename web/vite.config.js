@@ -28,6 +28,8 @@ function noteWhatWasBuilt() {
 
 export default defineConfig({
   plugins: [react(), noteWhatWasBuilt()],
+  // Keeps light-dark() in style.css as it is. The rewrite for older browsers ignores the choice made in Settings.
+  build: { cssTarget: ["chrome123", "edge123", "firefox120", "safari17.5"] },
   server: {
     proxy: {
       "/api": { target: "http://localhost:8600", headers: { origin: "http://localhost:8600" }, changeOrigin: true },

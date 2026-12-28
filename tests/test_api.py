@@ -59,7 +59,7 @@ def test_other_websites_can_not_use_the_app(screen):
 # --- What the screens get --------------------------------------------------------------------------
 
 def test_every_screen_opens_with_an_empty_database(screen):
-    for address in ("menu", "today", "tasks", "answers", "costs", "career", "resume", "find", "jobs", "apply-kit"):
+    for address in ("menu", "home", "tasks", "answers", "costs", "career", "resume", "find", "jobs", "apply-kit"):
         assert screen.get(f"/api/{address}").status_code == 200, address
     assert screen.get("/api/backup").content[:2] == b"PK"      # how every zip file starts
 

@@ -75,7 +75,7 @@ export default function Details({ job, onMove }) {
           </div>
         ))}
         <Problem text={problem} />
-        <div className="savebar in-panel">
+        <div className="buttons">
           <Button look="main" type="submit" disabled={busy}>
             {job.checked ? "Save details" : "Details are right, save"}
           </Button>

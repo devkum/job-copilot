@@ -12,7 +12,7 @@ export default function Resume({ address, hasKey }) {
   return (
     <div className="page">
       <div className="head">
-        <h1>Resume</h1>
+        <h1>Resumes</h1>
       </div>
       <Tabs
         value={tab}
@@ -75,45 +75,47 @@ function MainResume({ data, hasKey }) {
           ))}
         </details>
       )}
-      {newest ? (
-        <>
-          <div>
-            <p className="dim small">Last added {longDay(newest.added)}</p>
-            <h2>{newest.name}</h2>
-            <p className="dim">
-              {count(data.approved, "approved fact")}, {data.drafts} to check
+      <section>
+        {newest ? (
+          <>
+            <div>
+              <p className="dim small">Last added {longDay(newest.added)}</p>
+              <h2>{newest.name}</h2>
+              <p className="dim">
+                {count(data.approved, "approved fact")}, {data.drafts} to check
+              </p>
+            </div>
+            <h2>Add a newer version</h2>
+            <p>
+              You will see what is new, reworded or gone, and decide on each. Jobs you applied to stay as they are. The
+              others are marked if a change could affect them.
             </p>
+          </>
+        ) : (
+          <>
+            <h2>Add your resume</h2>
+            <p>
+              Claude sorts it into separate facts, with the wording copied exactly. Nothing counts until you approve it.
+              The Word version works best.
+            </p>
+          </>
+        )}
+        <form className="stack" onSubmit={read}>
+          <Field label="Resume file">
+            <input
+              type="file"
+              accept={data.file_types.map((type) => "." + type).join()}
+              onChange={(event) => setFile(event.target.files[0])}
+            />
+          </Field>
+          <Problem text={problem} />
+          <div>
+            <Button look="main" type="submit" disabled={!file || !hasKey || tasks["read-resume"]?.running}>
+              {tasks["read-resume"]?.running ? "Reading…" : "Read my resume"}
+            </Button>
           </div>
-          <h2>Add a newer version</h2>
-          <p>
-            You will see what is new, reworded or gone, and decide on each. Jobs you applied to stay as they are. The
-            others are marked if a change could affect them.
-          </p>
-        </>
-      ) : (
-        <>
-          <h2>Add your resume</h2>
-          <p>
-            Claude sorts it into separate facts, with the wording copied exactly. Nothing counts until you approve it.
-            The Word version works best.
-          </p>
-        </>
-      )}
-      <form className="stack" onSubmit={read}>
-        <Field label="Resume file">
-          <input
-            type="file"
-            accept={data.file_types.map((type) => "." + type).join()}
-            onChange={(event) => setFile(event.target.files[0])}
-          />
-        </Field>
-        <Problem text={problem} />
-        <div>
-          <Button look="main" type="submit" disabled={!file || !hasKey || tasks["read-resume"]?.running}>
-            {tasks["read-resume"]?.running ? "Reading…" : "Read my resume"}
-          </Button>
-        </div>
-      </form>
+        </form>
+      </section>
     </>
   );
 }
@@ -238,7 +240,7 @@ function Contact({ data }) {
     act(() => send("/profile", profile), "Contact details saved");
   };
   return (
-    <form className="stack" onSubmit={save}>
+    <form className="box" onSubmit={save}>
       <p className="dim">
         Used when you copy your details into an application. Email addresses and phone numbers are never sent to Claude.
       </p>

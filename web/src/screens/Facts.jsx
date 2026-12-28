@@ -302,7 +302,7 @@ function Changes({ changes }) {
         return (
           <div className="change" key={change.id}>
             <div>
-              <Tag look={gone ? "warn" : "blue"}>{CHANGE[change.kind]}</Tag>{" "}
+              <Tag look={gone ? "warn" : "accent"}>{CHANGE[change.kind]}</Tag>{" "}
               <span className="dim small">{joined([change.code, change.about]) || "Your profile"}</span>
             </div>
             {gone ? (

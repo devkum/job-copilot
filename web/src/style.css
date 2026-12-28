@@ -1,20 +1,24 @@
-/* The look of the app. The colours at the top have two values: the first for light mode, the second for dark. */
+/* The look of the app. The colours at the top have two values: the first for light mode, the second for dark.
+   Green, amber and red are kept for how well a job fits: strong, partial and gap. */
 :root {
-  color-scheme: light dark;
-  --bg: light-dark(#fff, #0e1116);
-  --side: light-dark(#f6f7f8, #13171e);
-  --ink: light-dark(#0f1318, #f1f3f6);
-  --dim: light-dark(#5b6470, #a0a9b6);
-  --line: light-dark(#e4e7eb, #262c36);
-  --edge: light-dark(#8b94a1, #667080);
-  --hover: light-dark(#f3f5f8, #181d26);
-  --blue: light-dark(#0a5cff, #5b93ff);
-  --on-blue: light-dark(#fff, #08101f);
-  --half: light-dark(#a9c6ff, #2f4f8f);
-  --wash: light-dark(#eaf1ff, #16233f);
-  --warn: light-dark(#9a4d00, #ffb765);
-  --warn-bg: light-dark(#fff3e2, #33230f);
-  --red: light-dark(#c8201a, #ff8079);
+  color-scheme: dark;
+  --bg: light-dark(#f5f5fb, #0a0b14);
+  --side: light-dark(#fff, #0d0f1b);
+  --card: light-dark(#fff, #121523);
+  --raised: light-dark(#f3f3fa, #191d2f);
+  --ink: light-dark(#14162b, #f2f3fa);
+  --dim: light-dark(#575c78, #a3a8c2);
+  --line: light-dark(#e2e3ef, #252a41);
+  --edge: light-dark(#8a8fab, #6b7194);
+  --hover: light-dark(#eeeef8, #1d2236);
+  --accent: light-dark(#5140d9, #a9a2ff);
+  --fill: linear-gradient(120deg, #3f62ea, #7a4ae8);
+  --wash: light-dark(#ecebfd, #211f45);
+  --glow: light-dark(#e9e8fd, #1a1a44);
+  --strong: light-dark(#17884f, #3ecf8e);
+  --partial: light-dark(#d18a00, #f2b84b);
+  --gap: light-dark(#d14848, #f0716f);
+  --red: light-dark(#c2251f, #ff8b85);
 }
 * {
   box-sizing: border-box;
@@ -27,7 +31,7 @@ body,
 }
 body {
   margin: 0;
-  background: var(--bg);
+  background: radial-gradient(900px 420px at 62% -160px, var(--glow), transparent) var(--bg);
   color: var(--ink);
   font:
     16px/1.5 "Figtree Variable",
@@ -43,14 +47,14 @@ p {
   overflow-wrap: anywhere;
 }
 h1 {
-  font-size: 32px;
-  line-height: 1.05;
+  font-size: 30px;
+  line-height: 1.1;
   font-weight: 800;
   letter-spacing: -0.025em;
 }
 h2 {
-  font-size: 22px;
-  line-height: 1.2;
+  font-size: 18px;
+  line-height: 1.3;
   font-weight: 700;
   letter-spacing: -0.015em;
 }
@@ -76,7 +80,7 @@ button:disabled {
   cursor: default;
 }
 :focus-visible {
-  outline: 3px solid var(--blue);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 .dim {
@@ -106,29 +110,57 @@ button:disabled {
 .app {
   height: 100%;
   display: grid;
-  grid-template-columns: 224px minmax(0, 1fr);
+  grid-template-columns: 232px minmax(0, 1fr);
+}
+.app.in-job {
+  grid-template-columns: 68px minmax(0, 1fr);
+}
+.phone-bar {
+  display: none;
 }
 .side {
   background: var(--side);
   border-right: 1px solid var(--line);
-  padding: 20px 12px;
+  padding: 18px 12px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  overflow-y: auto;
+  gap: 18px;
+  overflow: hidden auto;
 }
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-weight: 800;
   font-size: 18px;
   letter-spacing: -0.02em;
-  padding: 4px 12px 18px;
+  padding: 2px 10px;
+}
+.brand .icon {
+  width: 24px;
+  height: 24px;
+  fill: var(--accent);
+  stroke: none;
+}
+.group {
+  display: grid;
+  gap: 2px;
+}
+.group:nth-last-child(2) {
+  margin-top: auto;
+}
+.group-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dim);
+  padding: 0 12px 4px;
 }
 .nav {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 44px;
-  flex: none;
+  min-height: 42px;
   padding: 0 12px;
   border-radius: 10px;
   font-weight: 600;
@@ -141,17 +173,44 @@ button:disabled {
 }
 .nav.on {
   background: var(--wash);
-  color: var(--blue);
+  color: var(--ink);
+}
+.nav.on .icon {
+  color: var(--accent);
 }
 .nav b {
   margin-left: auto;
-  font-size: 13px;
+  font-size: 12px;
+  line-height: 20px;
+  min-width: 20px;
+  padding: 0 6px;
+  text-align: center;
+  border-radius: 99px;
+  background: var(--fill);
+  color: #fff;
 }
 .model {
-  margin-top: auto;
-  padding: 12px;
+  padding: 14px 12px 0;
   display: grid;
   gap: 6px;
+  border-top: 1px solid var(--line);
+}
+/* While a job is open, the menu is a strip of icons. */
+@media (min-width: 761px) {
+  .in-job .nav span,
+  .in-job .brand span,
+  .in-job .group-title,
+  .in-job .model {
+    display: none;
+  }
+  .in-job .side {
+    padding: 18px 12px;
+  }
+  .in-job .nav b {
+    position: absolute;
+    top: 2px;
+    right: 0;
+  }
 }
 .view {
   overflow: auto;
@@ -167,10 +226,38 @@ button:disabled {
 .page.wide {
   max-width: none;
 }
-.page > section {
+/* Everything on a screen sits in boxes. */
+.box,
+.page > section,
+.search {
   display: grid;
-  gap: 12px;
-  margin-top: 16px;
+  gap: 14px;
+  align-content: start;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px;
+}
+.box > .button {
+  justify-self: start;
+}
+.box.next {
+  background: linear-gradient(120deg, var(--wash), var(--card) 70%);
+  border-color: color-mix(in srgb, var(--line), var(--accent) 45%);
+  justify-items: start;
+}
+.box.next .head {
+  width: 100%;
+}
+.box.next .group-title {
+  padding: 0;
+  color: var(--accent);
+}
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 20px;
+  align-items: start;
 }
 .page-top {
   padding: 16px clamp(16px, 3vw, 40px) 0;
@@ -184,8 +271,10 @@ button:disabled {
   flex-wrap: wrap;
 }
 .start {
-  border-top: 3px solid var(--ink);
-  padding-top: 20px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 24px;
   display: grid;
   gap: 12px;
   justify-items: start;
@@ -221,7 +310,7 @@ button:disabled {
   font-weight: 700;
 }
 .task {
-  background: var(--bg);
+  background: var(--raised);
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 12px 18px;
@@ -248,15 +337,15 @@ progress::-webkit-progress-bar {
   background: var(--line);
 }
 progress::-webkit-progress-value {
-  background: var(--blue);
+  background: var(--fill);
   border-radius: 4px;
   transition: width 0.3s;
 }
 progress::-moz-progress-bar {
-  background: var(--blue);
+  background: var(--accent);
 }
 progress:indeterminate {
-  background: linear-gradient(90deg, var(--line) 30%, var(--blue) 50%, var(--line) 70%) 0 0/200% 100%;
+  background: linear-gradient(90deg, var(--line) 30%, var(--accent) 50%, var(--line) 70%) 0 0/200% 100%;
   animation: slide 1.6s linear infinite;
 }
 progress:indeterminate::-webkit-progress-bar {
@@ -279,7 +368,7 @@ progress:indeterminate::-webkit-progress-bar {
   font-weight: 600;
   font-size: 15px;
   border: 1px solid var(--line);
-  background: var(--bg);
+  background: var(--raised);
   color: var(--ink);
   text-decoration: none;
   display: inline-flex;
@@ -297,13 +386,13 @@ a.button:hover {
   background: var(--hover);
 }
 .button.main {
-  background: var(--blue);
-  color: var(--on-blue);
+  background: var(--fill);
+  color: #fff;
   border-color: transparent;
 }
 .button.main:hover {
-  background: var(--blue);
-  filter: brightness(1.08);
+  background: var(--fill);
+  filter: brightness(1.12);
 }
 .button.ghost {
   border-color: transparent;
@@ -356,7 +445,7 @@ input[type="checkbox"] {
   width: 20px;
   height: 20px;
   min-height: 0;
-  accent-color: var(--blue);
+  accent-color: var(--accent);
   flex: none;
   margin: 0;
 }
@@ -408,7 +497,7 @@ input[type="checkbox"] {
   white-space: pre-line;
 }
 .second-look {
-  color: var(--warn);
+  color: var(--accent);
   font-weight: 600;
   margin-top: 6px;
 }
@@ -417,26 +506,26 @@ input[type="checkbox"] {
   font-weight: 600;
   padding: 2px 9px;
   border-radius: 99px;
-  background: var(--side);
+  background: var(--raised);
   border: 1px solid var(--line);
   white-space: nowrap;
 }
-.tag.blue {
+.tag.accent {
   background: var(--wash);
-  color: var(--blue);
+  color: var(--accent);
   border-color: transparent;
 }
 .tag.warn {
-  background: var(--warn-bg);
-  color: var(--warn);
-  border-color: transparent;
+  background: none;
+  border-color: var(--edge);
 }
 .note {
   display: flex;
   align-items: center;
   gap: 12px 20px;
   justify-content: space-between;
-  background: var(--side);
+  background: var(--card);
+  border: 1px solid var(--line);
   border-radius: 12px;
   padding: 12px 12px 12px 16px;
   font-size: 15px;
@@ -446,14 +535,14 @@ input[type="checkbox"] {
   flex: 1 1 260px;
 }
 .note.warn {
-  background: var(--warn-bg);
-  color: var(--warn);
+  background: var(--wash);
+  border-color: color-mix(in srgb, transparent, var(--accent) 40%);
+}
+.note.warn .button:not(.main) {
+  background: var(--card);
 }
 .note.warn a {
   color: inherit;
-}
-.note.warn .button {
-  color: var(--ink);
 }
 .tabs {
   display: flex;
@@ -470,7 +559,7 @@ input[type="checkbox"] {
 }
 .tabs .on {
   color: var(--ink);
-  border-color: var(--blue);
+  border-color: var(--accent);
 }
 .chips {
   display: flex;
@@ -490,12 +579,12 @@ input[type="checkbox"] {
 }
 .chips .on,
 .chips .on:hover {
-  background: var(--ink);
-  color: var(--bg);
+  background: var(--wash);
+  color: var(--accent);
 }
 .switch {
   display: inline-flex;
-  background: var(--side);
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 3px;
@@ -510,7 +599,7 @@ input[type="checkbox"] {
   color: var(--dim);
 }
 .switch .on {
-  background: var(--bg);
+  background: var(--raised);
   color: var(--ink);
   box-shadow: 0 1px 3px rgb(0 0 0/0.14);
 }
@@ -541,7 +630,7 @@ details > * + * {
   margin-top: 8px;
 }
 details.warn > summary {
-  color: var(--warn);
+  color: var(--accent);
 }
 table {
   border-collapse: collapse;
@@ -582,7 +671,7 @@ dialog {
   width: min(640px, calc(100% - 32px));
   max-height: calc(100% - 32px);
   padding: 24px;
-  background: var(--bg);
+  background: var(--card);
   color: var(--ink);
 }
 dialog[open] {
@@ -591,7 +680,7 @@ dialog[open] {
   align-content: start;
 }
 dialog::backdrop {
-  background: rgb(10 14 20/0.45);
+  background: rgb(5 6 14/0.6);
 }
 dialog > .head {
   flex-wrap: nowrap;
@@ -607,14 +696,19 @@ dialog > .button {
   grid-template-columns: minmax(0, 1fr) 190px 160px;
   gap: 20px;
   align-items: center;
-  padding: 16px 12px;
+  padding: 16px 10px;
+  margin: 0 -10px;
   border-top: 1px solid var(--line);
 }
 .row:hover {
   background: var(--hover);
 }
-.row.on {
-  background: var(--wash);
+.row:first-of-type {
+  border-top: 0;
+}
+.row.short {
+  grid-template-columns: minmax(0, 1fr) 150px;
+  padding: 12px 10px;
 }
 .cover {
   font-weight: 700;
@@ -630,7 +724,7 @@ dialog > .button {
   justify-self: end;
 }
 .due {
-  color: var(--warn);
+  color: var(--accent);
   font-weight: 600;
 }
 .fit {
@@ -655,13 +749,15 @@ dialog > .button {
 }
 .strip i {
   border-radius: 2px;
-  background: var(--line);
 }
-.strip .strong {
-  background: var(--blue);
+i.strong {
+  background: var(--strong);
 }
-.strip .partial {
-  background: var(--half);
+i.partial {
+  background: var(--partial);
+}
+i.gap {
+  background: var(--gap);
 }
 .strip.big {
   height: 16px;
@@ -670,62 +766,187 @@ dialog > .button {
 .strip.big i {
   border-radius: 4px;
 }
-.list > .page {
-  gap: 14px;
-}
-.list .row:first-of-type {
-  margin-top: 0;
-}
-.list .page > .row {
-  margin-top: -14px;
-}
-
-/* Tracker: list and panel side by side */
-.split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+/* Tracker: an open job lies on top of the list */
+.tracker {
+  position: relative;
   height: 100%;
-}
-.split.open {
-  grid-template-columns: minmax(0, 1fr) 460px;
 }
 .list {
   overflow: auto;
   height: 100%;
 }
-.split.open .row {
-  grid-template-columns: minmax(0, 1fr) 130px;
+.list .page > section {
+  gap: 0;
 }
-.split.open .row .go {
-  display: none;
+.list .page > section > .chips {
+  margin-bottom: 12px;
 }
-.panel {
-  border-left: 1px solid var(--line);
+
+/* One job: the steps along the top, and up to two columns next to the main one */
+.job {
+  position: absolute;
+  inset: 0;
   overflow: auto;
-  height: 100%;
-}
-.panel-head {
-  padding: 16px 24px 0;
-  position: sticky;
-  top: 0;
-  background: var(--bg);
-  z-index: 3;
-}
-.panel-head .tabs {
-  margin: 14px -24px 0;
-  padding: 0 24px;
-}
-.panel-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-right: -10px;
-}
-.panel-body {
-  padding: 22px 24px 90px;
+  z-index: 2;
+  background: radial-gradient(900px 420px at 62% -160px, var(--glow), transparent) var(--bg);
+  padding: 20px clamp(16px, 2.5vw, 32px) 90px;
   display: grid;
   gap: 20px;
   align-content: start;
+}
+.job-head {
+  display: grid;
+  gap: 14px;
+}
+.crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  min-height: 32px;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--accent);
+}
+.crumb .icon {
+  width: 16px;
+  height: 16px;
+}
+.steps {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0 0 4px;
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+}
+.steps li {
+  display: flex;
+  align-items: center;
+  flex: 1 0 auto;
+}
+.steps li:last-child {
+  flex: none;
+}
+.steps li:not(:last-child)::after {
+  content: "";
+  flex: 1;
+  height: 2px;
+  min-width: 14px;
+  margin: 0 6px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.steps .done:not(:last-child)::after {
+  background: var(--accent);
+}
+.steps button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 14px 0 8px;
+  border-radius: 99px;
+  border: 1px solid transparent;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.steps button:disabled {
+  opacity: 0.6;
+}
+.steps button:hover:enabled {
+  background: var(--hover);
+}
+.steps i {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--edge);
+  font-style: normal;
+  font-size: 13px;
+}
+.steps i .icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.6;
+}
+.steps .done i {
+  background: var(--fill);
+  border-color: transparent;
+  color: #fff;
+}
+.steps .on button {
+  background: var(--wash);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.job-body {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+  max-width: 1500px;
+}
+.job-body.with-post {
+  grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr);
+}
+.job-body.with-fit {
+  grid-template-columns: minmax(0, 1fr) 320px;
+}
+.job-body > .box {
+  gap: 20px;
+}
+.post-side {
+  position: sticky;
+  top: 0;
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+}
+.ring {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.ring svg {
+  width: 120px;
+  height: 120px;
+  flex: none;
+}
+.ring circle {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 11;
+}
+.ring .part {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+.ring text {
+  fill: var(--ink);
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  text-anchor: middle;
+}
+.ring ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+}
+.ring i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 6px;
 }
 .board {
   display: grid;
@@ -736,7 +957,8 @@ dialog > .button {
   padding: 3px 3px 16px;
 }
 .column {
-  background: var(--side);
+  background: var(--card);
+  border: 1px solid var(--line);
   border-radius: 14px;
   padding: 12px;
   display: grid;
@@ -745,7 +967,7 @@ dialog > .button {
   min-height: 320px;
 }
 .column.over {
-  outline: 2px dashed var(--blue);
+  outline: 2px dashed var(--accent);
 }
 .column > h3 {
   display: flex;
@@ -754,7 +976,7 @@ dialog > .button {
 }
 .card {
   position: relative;
-  background: var(--bg);
+  background: var(--raised);
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 14px;
@@ -763,22 +985,21 @@ dialog > .button {
   cursor: grab;
 }
 .card:hover {
-  border-color: var(--blue);
+  border-color: var(--accent);
 }
 
-/* One job */
 .score {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 14px;
+  align-items: center;
+  gap: 14px 24px;
 }
 .score .dim {
   flex: 1 1 150px;
 }
 .score strong {
-  font-size: 64px;
-  line-height: 0.85;
+  font-size: 48px;
+  line-height: 1;
   font-weight: 800;
   letter-spacing: -0.05em;
 }
@@ -794,26 +1015,19 @@ dialog > .button {
   height: 14px;
   border-radius: 4px;
   margin-top: 5px;
-  background: var(--line);
-}
-.requirement > .strong {
-  background: var(--blue);
-}
-.requirement > .partial {
-  background: var(--half);
 }
 .requirement p {
   margin-top: 4px;
 }
 .evidence {
-  background: var(--side);
+  background: var(--raised);
   border-radius: 8px;
   padding: 8px 12px;
   margin-top: 8px;
   font-size: 14px;
 }
 .evidence b {
-  color: var(--blue);
+  color: var(--accent);
 }
 .requirement-edit {
   display: grid;
@@ -842,7 +1056,7 @@ dialog > .button {
   display: grid;
   place-items: center;
   background: var(--wash);
-  color: var(--blue);
+  color: var(--accent);
 }
 .step > div {
   display: grid;
@@ -853,10 +1067,7 @@ dialog > .button {
 
 /* Find jobs */
 .search {
-  display: grid;
   gap: 18px;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 16px;
 }
 .search-end {
   display: grid;
@@ -892,7 +1103,7 @@ dialog > .button {
 .pick.on {
   border: 1px solid transparent;
   background: var(--wash);
-  color: var(--blue);
+  color: var(--accent);
 }
 .result {
   display: grid;
@@ -933,7 +1144,7 @@ dialog > .button {
   position: sticky;
   bottom: 16px;
   z-index: 5;
-  background: var(--bg);
+  background: var(--raised);
   border: 1px solid var(--line);
   border-radius: 14px;
   box-shadow: 0 6px 24px rgb(0 0 0/0.14);
@@ -944,10 +1155,6 @@ dialog > .button {
   gap: 12px;
   flex-wrap: wrap;
 }
-.savebar.in-panel {
-  padding: 10px;
-  justify-content: start;
-}
 .post {
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -957,32 +1164,55 @@ dialog > .button {
   justify-items: start;
 }
 
-/* Today, facts and costs */
-.numbers {
+/* Home, facts and costs */
+.pipeline {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 20px;
-  border-top: 3px solid var(--ink);
-  padding-top: 16px;
-  margin-bottom: 12px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 26px;
 }
-.numbers strong {
-  display: block;
-  font-size: clamp(40px, 6vw, 68px);
-  line-height: 1;
+.pipeline button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 14px 8px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  text-align: center;
+}
+.pipeline button:hover {
+  border-color: var(--accent);
+}
+.pipeline strong {
+  font-size: 30px;
+  line-height: 1.1;
   font-weight: 800;
-  letter-spacing: -0.05em;
+}
+.pipeline .none strong {
+  color: var(--dim);
+}
+/* The last one is Rejected, which doesn't follow from Offer. */
+.pipeline .icon {
+  position: absolute;
+  right: -23px;
+  top: calc(50% - 10px);
+  color: var(--edge);
+}
+.pipeline button:nth-last-child(-n + 2) .icon {
+  display: none;
 }
 .todo {
   display: grid;
-  grid-template-columns: 86px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 16px;
   align-items: center;
   padding-top: 14px;
   border-top: 1px solid var(--line);
 }
-.when {
-  color: var(--dim);
+h2 + .todo {
+  border-top: 0;
+  padding-top: 0;
 }
 .area {
   display: grid;
@@ -1012,7 +1242,7 @@ dialog > .button {
   color: var(--red);
 }
 .change ins {
-  color: var(--blue);
+  color: var(--accent);
   text-decoration: none;
   font-weight: 700;
 }
@@ -1025,64 +1255,75 @@ dialog > .button {
 }
 .bar i {
   display: block;
-  height: 22px;
+  height: 18px;
   min-width: 3px;
   border-radius: 5px;
-  background: var(--blue);
+  background: var(--fill);
 }
 .bar span:last-child {
   text-align: right;
 }
 
-@media (max-width: 1240px) {
-  .split.open .list {
-    display: none;
-  }
-  .split.open {
+@media (max-width: 1100px) {
+  .job-body.with-post,
+  .job-body.with-fit {
     grid-template-columns: minmax(0, 1fr);
   }
-  .panel {
-    border: 0;
+  .post-side {
+    display: none;
   }
 }
 @media (max-width: 760px) {
-  .app {
+  .app,
+  .app.in-job {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
   }
-  .side {
-    flex-direction: row;
+  .phone-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     padding: 6px;
-    border: 0;
+    background: var(--side);
     border-bottom: 1px solid var(--line);
-    overflow-x: auto;
   }
-  .brand,
-  .model {
+  .side {
     display: none;
   }
-  .nav {
-    width: auto;
-    white-space: nowrap;
+  .menu-open .side {
+    display: flex;
+    grid-row: 2;
+    grid-column: 1;
+    z-index: 20;
+    border: 0;
   }
-  .nav .icon {
+  .menu-open .view {
     display: none;
   }
-  .row,
-  .split.open .row {
+  .brand {
+    display: none;
+  }
+  .row {
     grid-template-columns: minmax(0, 1fr) 104px;
     gap: 14px;
-    padding: 14px 0;
   }
   .row .go {
     display: none;
   }
-  .todo {
-    grid-template-columns: minmax(0, 1fr) auto;
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .todo .when {
-    grid-column: 1/-1;
-    margin-bottom: -12px;
+  .box,
+  .page > section,
+  .search {
+    padding: 16px;
+  }
+  .pipeline {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .pipeline .icon {
+    display: none;
   }
   .fact,
   .result,
@@ -1099,9 +1340,6 @@ dialog > .button {
   }
   .board {
     grid-auto-columns: 78%;
-  }
-  .numbers {
-    gap: 10px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

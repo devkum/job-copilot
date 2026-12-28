@@ -1,11 +1,11 @@
-// Every job in one list or on a board. Opening a job shows it in a panel on the right (JobPanel.jsx).
+// Every job in one list or on a board. Opening a job shows it over the whole screen (JobPage.jsx).
 import { useState } from "react";
 import { get, send } from "../api.js";
 import { go, useAction, useApp, useData, useRemembered } from "../hooks.js";
 import { Button, Chips, Fit, Icon, Loading, Note, Problem, Tag } from "../parts.jsx";
 import { count, joined, longDay, money, shortDay } from "../words.js";
 import AddJobs from "./AddJobs.jsx";
-import JobPanel from "./JobPanel.jsx";
+import JobPage from "./JobPage.jsx";
 
 const AT_ONCE = 50; // jobs shown before "Show more"
 
@@ -64,8 +64,9 @@ export default function Tracker({ address, hasKey }) {
   }
 
   return (
-    <div className={openId ? "split open" : "split"}>
-      <div className="list">
+    <div className="tracker">
+      {/* The list stays where it was behind the open job, so you don't lose your place. */}
+      <div className="list" inert={Boolean(openId)}>
         <div className={mode === "board" ? "page wide" : "page"}>
           <div className="head">
             <h1>Tracker</h1>
@@ -122,7 +123,7 @@ export default function Tracker({ address, hasKey }) {
                 </div>
               </div>
               {mode === "list" ? (
-                <List jobs={found} stages={data.stages} openId={openId} searching={words !== ""} />
+                <List jobs={found} stages={data.stages} searching={words !== ""} />
               ) : (
                 <Board jobs={found} stages={data.stages} onMove={move} />
               )}
@@ -131,7 +132,7 @@ export default function Tracker({ address, hasKey }) {
           <Removed jobs={data.removed} />
         </div>
       </div>
-      {openId && <JobPanel key={openId} id={openId} tab={tab} stages={data.stages} onMove={move} hasKey={hasKey} />}
+      {openId && <JobPage key={openId} id={openId} tab={tab} stages={data.stages} onMove={move} hasKey={hasKey} />}
       {adding && <AddJobs onClose={() => setAdding(false)} hasKey={hasKey} />}
     </div>
   );
@@ -199,7 +200,7 @@ function ToDo({ data, hasKey }) {
 
 // --- The list and the board --------------------------------------------------------------------------
 
-function List({ jobs, stages, openId, searching }) {
+function List({ jobs, stages, searching }) {
   const [stage, setStage] = useRemembered("tracker.stage", "saved");
   const [limit, setLimit] = useState(AT_ONCE);
   const inStage = (name) => jobs.filter((job) => name === "all" || job.stage === name);
@@ -210,13 +211,13 @@ function List({ jobs, stages, openId, searching }) {
   ]);
 
   return (
-    <>
+    <section>
       <Chips label="Stage" options={options} value={stage} onChange={setStage} />
       {shown.length === 0 && (
         <p className="dim empty">{searching ? "No job here matches that search." : "No jobs at this stage."}</p>
       )}
       {shown.slice(0, limit).map((job) => (
-        <div key={job.id} className={job.id === openId ? "row on" : "row"}>
+        <div key={job.id} className="row">
           <div>
             <h3>
               <button type="button" className="cover" onClick={() => go(`tracker/${job.id}`)}>
@@ -241,13 +242,13 @@ function List({ jobs, stages, openId, searching }) {
             {job.is_open ? (
               <Button onClick={() => go(`tracker/${job.id}/apply`)}>Apply to this job</Button>
             ) : (
-              <Tag look="blue">{stages[job.stage]}</Tag>
+              <Tag look="accent">{stages[job.stage]}</Tag>
             )}
           </div>
         </div>
       ))}
       {shown.length > limit && <Button onClick={() => setLimit(limit + AT_ONCE)}>Show more</Button>}
-    </>
+    </section>
   );
 }
 

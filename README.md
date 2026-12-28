@@ -8,15 +8,16 @@ The rule behind it: **Claude proposes, code checks, you approve.** Every resume 
 
 | Screen | What it does |
 |---|---|
-| Today | Shows your next steps, what needs a decision and the best jobs to apply to, and makes backups |
+| Home | Shows what to do next, where your applications stand, upcoming interviews and the best jobs to apply to |
 | Find jobs | Searches Hiring Cafe and the job lists of companies you follow, for any roles and places, and saves the jobs you tick |
-| Tracker | A list or board of your jobs. Opening one shows its match, its details and the steps to apply |
+| Tracker | A list or board of your jobs. Opening one shows six steps along the top: the job post, its details, the match, tailoring (not built yet), applying, and tracking what happens after |
 | Career facts | Check, edit and approve facts, jobs and skills, decide on differences in a newer resume, and add new work |
-| Resume | Reads your main resume or a newer version, reviews it for weak bullets, and holds your contact details |
-| Answers | Keeps your answers to questions that application forms repeat |
-| Costs | Shows what Claude cost and what caching saved, and sets the daily limit |
+| Resumes | Reads your main resume or a newer version, reviews it for weak bullets, and holds your contact details |
+| Answer bank | Keeps your answers to questions that application forms repeat |
+| Costs | Shows what Claude cost and what caching saved |
+| Settings | Dark or light, the daily limit, and backups |
 
-Next come tailoring, Word export, then help with filling in applications.
+Next come tailoring, PDF export, then help with filling in applications.
 
 ## Set it up (once)
 

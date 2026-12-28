@@ -1,8 +1,6 @@
-// What Claude cost, what caching saved, and the daily limit.
-import { useState } from "react";
-import { send } from "../api.js";
-import { useAction, useData } from "../hooks.js";
-import { Button, Field, Loading, Problem } from "../parts.jsx";
+// What Claude cost, and what caching saved.
+import { go, useData } from "../hooks.js";
+import { Button, Loading, Note } from "../parts.jsx";
 import { count, money } from "../words.js";
 
 export default function Costs() {
@@ -25,7 +23,7 @@ export default function Costs() {
         <span className="dim">this month, and {money(data.today)} of it today</span>
       </div>
       {data.tasks.length > 0 && (
-        <section>
+        <section className="box">
           {data.tasks.map((task) => (
             <div className="bar" key={task.task + task.model}>
               <span>
@@ -48,12 +46,11 @@ export default function Costs() {
         </section>
       )}
 
-      <section>
-        <h2>Daily limit</h2>
-        <Limit limit={data.limit} />
-      </section>
+      <Note action={<Button onClick={() => go("settings")}>Change it</Button>}>
+        The app stops calling Claude at <b>{money(data.limit)}</b> a day.
+      </Note>
 
-      <section>
+      <section className="box">
         <h2>What the models cost</h2>
         <p className="dim">
           Pick one in the menu. The cheapest is enough for most jobs. For one that matters a lot, switch, then use Match
@@ -85,32 +82,5 @@ export default function Costs() {
         </p>
       </section>
     </div>
-  );
-}
-
-function Limit({ limit }) {
-  const [dollars, setDollars] = useState(limit.toFixed(2));
-  const { act, problem, busy } = useAction();
-  const save = (event) => {
-    event.preventDefault();
-    act(() => send("/limit", { dollars: Number(dollars) }), "Limit saved");
-  };
-  return (
-    <form className="inline" onSubmit={save}>
-      <Field label="Stop calling Claude after this many dollars in a day">
-        <input
-          type="number"
-          min="0.05"
-          step="0.05"
-          required
-          value={dollars}
-          onChange={(event) => setDollars(event.target.value)}
-        />
-      </Field>
-      <Button type="submit" disabled={busy}>
-        Save limit
-      </Button>
-      <Problem text={problem} />
-    </form>
   );
 }
