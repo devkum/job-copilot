@@ -160,3 +160,19 @@ def test_from_a_search_to_the_tracker(screen, web, monkeypatch):    # noqa: F811
     job, = job_store.list_jobs()
     assert job.title == "Data Analyst" and job.url.startswith(CAFE_LINK) and "Strong SQL is required." in job.text
     assert listing["same_link"] in screen.get("/api/find").json()["saved_links"]
+
+
+def test_removing_a_result_and_bringing_it_back(screen, web):    # noqa: F811
+    web["hiringcafe"] = cafe(cafe_job().replace("SQL &amp; Excel.", "SQL. We cannot sponsor visas."))
+    wanted = {"titles": ["Data analyst"], "cities": ["Pune"], "days": 30, "max_years": 5}
+    listing, = finished(screen, screen.post("/api/find/search", json=wanted))["result"]["listings"]
+    assert listing["visa"] == {"says": "no", "sentence": "We cannot sponsor visas."}
+
+    assert screen.post("/api/find/remove", json={"listings": [listing], "reason": "Bored"}).status_code == 400
+    screen.post("/api/find/remove", json={"listings": [listing], "reason": "No visa sponsorship"})
+    removed, = screen.get("/api/find").json()["removed"]
+    assert removed["same_link"] == listing["same_link"] and removed["reason"] == "No visa sponsorship"
+    assert finished(screen, screen.post("/api/find/search", json=wanted))["result"]["listings"] == []
+
+    screen.post("/api/find/bring-back", json={"ids": [removed["id"]]})
+    assert screen.get("/api/find").json()["removed"] == []

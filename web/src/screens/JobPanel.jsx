@@ -1,6 +1,6 @@
 // One job, in the panel on the right of the tracker. Each tab is a file of its own.
 import { go, useData } from "../hooks.js";
-import { Button, Icon, Loading, Note, OutLink, Tabs, Tag } from "../parts.jsx";
+import { Button, Icon, Loading, Note, OutLink, Tabs, Tag, VisaNote, VisaTag } from "../parts.jsx";
 import { joined } from "../words.js";
 import Application from "./JobApplication.jsx";
 import Apply from "./JobApply.jsx";
@@ -52,6 +52,14 @@ export default function JobPanel({ id, tab, stages, onMove, hasKey }) {
       </div>
       <div className="panel-body">
         {job.warning && <Note look="warn">{job.warning}</Note>}
+        {job.visa && !job.applied_on && (
+          <div className="stack">
+            <div>
+              <VisaTag note={job.visa} />
+            </div>
+            <VisaNote note={job.visa} />
+          </div>
+        )}
         <Body job={job} stages={stages} onMove={onMove} hasKey={hasKey} />
       </div>
     </aside>

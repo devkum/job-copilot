@@ -84,6 +84,7 @@ COMPANIES = {
     "lever/mindtickle": "MindTickle", "lever/paytm": "Paytm", "lever/zeta": "Zeta",
 }
 MAX_SEARCHES = 25                              # titles times places, to stay polite to Hiring Cafe
+MAX_COMPANIES = 100                            # companies looked up in one go
 MAX_LINKS = 30                                 # links read in one go
 SITES_AT_ONCE = 4
 SITE_TIMEOUT = 30                              # seconds

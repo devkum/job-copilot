@@ -260,6 +260,19 @@ class JobEvent(Base):
     what: Mapped[str] = mapped_column(String)
 
 
+class RemovedListing(Base):
+    """A search result you didn't want, kept so that later searches leave it out."""
+    __tablename__ = "removed_listing"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(default=datetime.now)
+    title: Mapped[str] = mapped_column(String)
+    company: Mapped[str] = mapped_column(String, default="")
+    location: Mapped[str] = mapped_column(String, default="")
+    link: Mapped[str] = mapped_column(String)
+    links: Mapped[str] = mapped_column(Text)                       # every copy of the job, one per line
+    reason: Mapped[str] = mapped_column(String, default="")
+
+
 class Requirement(Timestamps, Base):
     """One thing a job asks for."""
     __tablename__ = "requirement"

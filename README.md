@@ -47,7 +47,11 @@ To get a newer version later, close the app, run `git pull`, and start it again.
 
 ## Finding jobs
 
-A search asks [Hiring Cafe's official search for AI tools](https://hiringcafe.com/documentation/hiringcafe-claude-connector) once for each role and place, and reads the public job lists of the companies you follow on Greenhouse, Lever or Ashby. No account is needed and Claude isn't used, so it is free. The list to start with has companies that hire in India. You can change it on the screen, and search in any city or country.
+A search asks [Hiring Cafe's official search for AI tools](https://hiringcafe.com/documentation/hiringcafe-claude-connector) once for each role and place, and reads the public job lists of the companies you follow on Greenhouse, Lever or Ashby. No account is needed and Claude isn't used, so it is free. The list to start with has companies that hire in India. You can search in any city or country.
+
+**Companies you follow** on that screen takes names or careers links, one or many at a time, and saves them in your own database. Companies on Greenhouse, Lever or Ashby are read in full. Any other company is followed through Hiring Cafe, which gives at most one job per company for each role and place.
+
+**Remove** takes a job out of the results with a reason, and later searches leave it out. Results also show the pay when the site gives it, and the sentence where a post mentions visas or the right to work. That is a plain word search. No note means the app found nothing, so ask the employer.
 
 LinkedIn and X are not read. LinkedIn's terms don't allow programs to read its pages, and X charges for every post. The screen has buttons that open a search there in your browser instead.
 

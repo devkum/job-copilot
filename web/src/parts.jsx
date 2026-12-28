@@ -72,6 +72,16 @@ export function Note({ look = "", children, action }) {
   );
 }
 
+// What a post says about visas. No tag means that the app found nothing about it, so it is unknown.
+export const VISA = {
+  no: ["warn", "No visa sponsorship"],
+  "right to work": ["warn", "Right to work needed"],
+  yes: ["blue", "Mentions visa support"],
+};
+export const VisaTag = ({ note }) => (note ? <Tag look={VISA[note.says][0]}>{VISA[note.says][1]}</Tag> : null);
+export const VisaNote = ({ note }) =>
+  note ? <span className="dim small">The post says: “{note.sentence}”</span> : null;
+
 // Rounded filter buttons. options is a list of [value, words].
 export function Chips({ label, options, value, onChange }) {
   return (

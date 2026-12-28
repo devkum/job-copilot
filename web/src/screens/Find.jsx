@@ -2,8 +2,11 @@
 import { useState } from "react";
 import { send } from "../api.js";
 import { go, useAction, useApp, useData, useRemembered } from "../hooks.js";
-import { Button, Dialog, Field, Loading, Note, OutLink, Problem, Tag, TagInput } from "../parts.jsx";
+import {
+  Button, Chips, Dialog, Field, Loading, Note, OutLink, Problem, Tag, TagInput, VISA, VisaNote, VisaTag,
+} from "../parts.jsx";
 import { count, joined, money, shortDay } from "../words.js";
+import Companies from "./Companies.jsx";
 
 const AT_ONCE = 30; // results shown before "Show more"
 
@@ -11,6 +14,7 @@ export default function Find({ hasKey }) {
   const { data, problem } = useData("/find");
   const { tasks, startTask, forgetTask, say } = useApp();
   const [picked, setPicked] = useRemembered("find.picked", {}); // the ticked jobs, by link
+  const [removing, setRemoving] = useState([]); // the jobs you are about to remove, while you pick a reason
   const [companiesOpen, setCompaniesOpen] = useState(false);
   const { act, problem: saveProblem } = useAction();
   if (!data)
@@ -39,7 +43,7 @@ export default function Find({ hasKey }) {
       <div className="head">
         <h1>Find jobs</h1>
         <Button onClick={() => setCompaniesOpen(true)}>
-          Companies you follow: {Object.keys(data.companies).length}
+          Companies you follow: {data.companies.length}
         </Button>
       </div>
       <SearchForm data={data} />
@@ -65,8 +69,11 @@ export default function Find({ hasKey }) {
           savedLinks={data.saved_links}
           picked={picked}
           setPicked={setPicked}
+          removed={data.removed}
+          onRemove={(job) => setRemoving([job])}
         />
       )}
+      <Removed jobs={data.removed} />
 
       {chosen.length > 0 && (
         <div className="savebar">
@@ -81,11 +88,23 @@ export default function Find({ hasKey }) {
             <Button look="ghost" onClick={() => setPicked({})}>
               Untick all
             </Button>
+            <Button onClick={() => setRemoving(chosen)}>Remove</Button>
             <Button look="main" disabled={!hasKey || saving?.running} onClick={save}>
               Save to the tracker
             </Button>
           </div>
         </div>
+      )}
+      {removing.length > 0 && (
+        <RemoveJobs
+          jobs={removing}
+          reasons={data.reasons}
+          onClose={() => setRemoving([])}
+          onRemoved={() => {
+            const gone = removing.map((job) => job.link);
+            setPicked(Object.fromEntries(Object.entries(picked).filter(([link]) => !gone.includes(link))));
+          }}
+        />
       )}
       {companiesOpen && <Companies companies={data.companies} onClose={() => setCompaniesOpen(false)} />}
     </div>
@@ -157,7 +176,7 @@ function SearchForm({ data }) {
       ) : (
         <p className="dim small">
           Searches Hiring Cafe and the companies you follow. It’s free, because Claude isn’t used. Only Hiring Cafe
-          checks the years.
+          checks the years. The more companies you follow, the longer it takes.
         </p>
       )}
       <Problem text={problem} />
@@ -181,12 +200,23 @@ function SearchForm({ data }) {
 
 // --- What was found ----------------------------------------------------------------------------
 
-function Results({ results, savedLinks, picked, setPicked }) {
+function Results({ results, savedLinks, picked, setPicked, removed, onRemove }) {
   const [words, setWords] = useState("");
   const [similar, setSimilar] = useState(false);
+  const [visa, setVisa] = useState("all");
   const [limit, setLimit] = useState(AT_ONCE);
 
-  const all = similar ? [...results.listings, ...results.similar] : results.listings;
+  const gone = new Set(removed.map((job) => job.same_link));
+  const wanted = (jobs) => jobs.filter((job) => !gone.has(job.same_link));
+  const others = wanted(results.similar);
+  const titled = similar ? [...wanted(results.listings), ...others] : wanted(results.listings);
+  const says = (job) => job.visa?.says || "nothing";
+  const visaOptions = [["all", `All ${titled.length}`]];
+  for (const [name, [, label]] of [...Object.entries(VISA), ["nothing", ["", "Visa not mentioned"]]]) {
+    const number = titled.filter((job) => says(job) === name).length;
+    if (number || visa === name) visaOptions.push([name, `${label} ${number}`]);
+  }
+  const all = titled.filter((job) => visa === "all" || says(job) === visa);
   const found = all.filter((job) =>
     words
       .toLowerCase()
@@ -212,13 +242,14 @@ function Results({ results, savedLinks, picked, setPicked }) {
           value={words}
           onChange={(event) => setWords(event.target.value)}
         />
-        {results.similar.length > 0 && (
+        {others.length > 0 && (
           <label className="check">
             <input type="checkbox" checked={similar} onChange={() => setSimilar(!similar)} /> Include{" "}
-            {results.similar.length} with other titles
+            {others.length} with other titles
           </label>
         )}
       </div>
+      {visaOptions.length > 2 && <Chips label="Visa" options={visaOptions} value={visa} onChange={setVisa} />}
       {results.problems.length > 0 && (
         <details className="warn">
           <summary>{count(results.problems.length, "search", "searches")} didn’t work</summary>
@@ -247,12 +278,20 @@ function Results({ results, savedLinks, picked, setPicked }) {
                 <span className="dim small">
                   {joined([job.posted && `Posted ${shortDay(job.posted)}`, job.site_name], " on ")}
                 </span>
+                {job.pay && <span className="small">Pay: {job.pay}</span>}
                 {job.summary && <span className="small clip two">{job.summary}</span>}
+                <VisaNote note={job.visa} />
               </span>
             </label>
             <div className="result-end">
+              <VisaTag note={job.visa} />
               {saved && <Tag look="blue">In your tracker</Tag>}
               <OutLink to={job.link}>View post</OutLink>
+              {!saved && (
+                <Button look="ghost" aria-label={`Remove ${job.title}, ${job.company}`} onClick={() => onRemove(job)}>
+                  Remove
+                </Button>
+              )}
             </div>
           </div>
         );
@@ -262,53 +301,63 @@ function Results({ results, savedLinks, picked, setPicked }) {
   );
 }
 
-// --- Companies you follow ------------------------------------------------------------------------
+// --- Jobs you don't want -------------------------------------------------------------------------
 
-function Companies({ companies, onClose }) {
-  const [link, setLink] = useState("");
+function RemoveJobs({ jobs, reasons, onClose, onRemoved }) {
+  const { say, refresh } = useApp();
   const { act, problem, busy } = useAction();
-  const follow = async (event) => {
-    event.preventDefault();
-    if (await act(() => send("/find/follow", { link }))) setLink("");
-  };
+  const remove = (reason) =>
+    act(async () => {
+      const { ids } = await send("/find/remove", { listings: jobs, reason });
+      const undo = () => send("/find/bring-back", { ids }).then(refresh, (error) => say(error.message));
+      onRemoved();
+      onClose();
+      say(`${count(jobs.length, "job")} removed`, "Undo", undo);
+    });
   return (
-    <Dialog title="Companies you follow" onClose={onClose}>
-      <p className="dim">
-        Every search also reads the job lists of these companies. To add one, open its careers page and copy the link.
-        It works if the link contains greenhouse.io, lever.co or ashbyhq.com.
+    <Dialog title={jobs.length === 1 ? "Remove this job?" : `Remove ${jobs.length} jobs?`} onClose={onClose}>
+      <p>
+        {jobs.length === 1 ? joined([jobs[0].title, jobs[0].company]) : "All the jobs you ticked."}{" "}
+        <span className="dim">Later searches will leave {jobs.length === 1 ? "it" : "them"} out. What is the reason?</span>
       </p>
-      <form className="inline" onSubmit={follow}>
-        <Field label="Link to the company’s job list">
-          <input
-            value={link}
-            placeholder="https://jobs.lever.co/company"
-            onChange={(event) => setLink(event.target.value)}
-          />
-        </Field>
-        <Button look="main" type="submit" disabled={busy || !link.trim()}>
-          Follow
-        </Button>
-      </form>
-      <Problem text={problem} />
-      <div>
-        {Object.entries(companies)
-          .sort((a, b) => a[1].localeCompare(b[1]))
-          .map(([board, name]) => (
-            <div className="line" key={board}>
-              <span>
-                {name} <span className="dim small">{board.split("/")[0]}</span>
-              </span>
-              <Button
-                look="ghost"
-                disabled={busy}
-                aria-label={`Stop following ${name}`}
-                onClick={() => act(() => send("/find/unfollow", { boards: [board] }))}
-              >
-                Remove
-              </Button>
-            </div>
-          ))}
+      <div className="buttons">
+        {reasons.map((reason) => (
+          <Button key={reason} disabled={busy} onClick={() => remove(reason)}>
+            {reason}
+          </Button>
+        ))}
       </div>
+      <Problem text={problem} />
     </Dialog>
+  );
+}
+
+function Removed({ jobs }) {
+  const { act, problem, busy } = useAction();
+  if (jobs.length === 0) return null;
+  return (
+    <details>
+      <summary>Removed jobs ({jobs.length})</summary>
+      <p className="dim small">Searches leave these out. A job you bring back shows up again in your next search.</p>
+      <Problem text={problem} />
+      {jobs.map((job) => (
+        <div className="line" key={job.id}>
+          <span>
+            {job.title}{" "}
+            <span className="dim small block">
+              {joined([job.company, job.location])}. {job.reason}
+            </span>
+          </span>
+          <Button
+            look="ghost"
+            disabled={busy}
+            aria-label={`Bring back ${job.title}, ${job.company}`}
+            onClick={() => act(() => send("/find/bring-back", { ids: [job.id] }), "Brought back")}
+          >
+            Bring back
+          </Button>
+        </div>
+      ))}
+    </details>
   );
 }
