@@ -78,3 +78,7 @@ Two files are worth reading first: `career/checks.py`, which catches invented nu
 ```
 
 They use a pretend Claude and a temporary database, so they are free and never touch your data.
+
+## Licence
+
+MIT. You can use, change and share this code as long as you keep the copyright notice.
