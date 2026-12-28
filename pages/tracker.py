@@ -88,13 +88,17 @@ def show_add_several() -> None:
 
 
 def show_found_posts(posts) -> None:
-    st.markdown(f"**Jobs found: {len(posts)}**")
-    st.write("Open a few to check that each holds one whole post. Untick any you don't want.")
+    st.markdown(f"**Jobs found: {sum(post.is_job for post in posts)}**")
+    st.write("Check that every job you pasted is here and holds one whole post. Untick any you don't want.")
     turn = state.setdefault("posts_turn", 0)
     chosen = []
-    for number, post in enumerate(posts):
+    # Long leftovers are listed as well, because one of them could be a job that Claude overlooked.
+    listed = [post for post in posts if post.is_job or len(post.text.split()) >= config.MIN_JOB_WORDS]
+    for number, post in enumerate(listed):
         with st.container(border=True):
-            if st.checkbox(plain(post.title), value=True, key=f"post{turn}_{number}"):
+            if not post.is_job:
+                st.caption("This doesn't look like a job. Tick it if it is one.")
+            if st.checkbox(plain(post.title), value=post.is_job, key=f"post{turn}_{number}"):
                 chosen.append(post)
             if post.problem:
                 st.warning(plain(post.problem))
@@ -102,6 +106,9 @@ def show_found_posts(posts) -> None:
                                       placeholder="https://")
             with st.expander(f"Text ({len(post.text.split())} words)"):
                 st.text(post.text)
+    if short := [post for post in posts if post not in listed]:
+        with st.expander("Other lines, not part of any job"):
+            st.text("\n\n".join(post.text for post in short))
 
     with st.container(horizontal=True):
         if st.button(f"Read and save {len(chosen)}", type="primary", disabled=not chosen):

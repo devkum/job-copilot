@@ -117,14 +117,14 @@ class JobReading(BaseModel):
 
 # --- Finding several job posts in one paste. Claude points at line numbers; our code cuts the text. ---
 
-class FoundPost(BaseModel):
-    title: str = Field(description="The job title and company, as the post writes them.")
-    first_line: int
-    last_line: int
+class PastePart(BaseModel):
+    first_line: int = Field(description="The part runs from here to the line before the next part.")
+    kind: Literal["job", "other"]
+    title: str = Field(description="For a job, its title and company as the post writes them. Otherwise empty.")
 
 
 class PostSplit(BaseModel):
-    posts: list[FoundPost] = Field(description="In the order they appear.")
+    parts: list[PastePart] = Field(description="Every part of the text, in order, starting at line 1.")
 
 
 # --- Matching a job with your facts --------------------------------------------------------

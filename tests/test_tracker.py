@@ -7,7 +7,7 @@ import pytest
 
 import config
 from ai.client import AIError
-from ai.shapes import FoundPost, PostSplit
+from ai.shapes import PastePart, PostSplit
 from career import store
 from career.files import FileProblem
 from db import database
@@ -116,26 +116,34 @@ LINK = "https://example.com/jobs/1"
 SECOND = POST.replace("Data Analyst", "Pricing Analyst")
 PASTE = f"Home  Jobs  Sign in\n{LINK}\n{POST}\n\n{SECOND}"
 FIRST_LINES = len([line for line in f"{LINK}\n{POST}".splitlines() if line.strip()])
-ALL_LINES = len([line for line in PASTE.splitlines() if line.strip()])
 
 
-def split(*posts):
-    return PostSplit(posts=[FoundPost(title=t, first_line=a, last_line=b) for t, a, b in posts])
+def split(*parts):
+    """Each part is its title and first line. A part without a title is not a job."""
+    return PostSplit(parts=[PastePart(title=t, first_line=n, kind="job" if t else "other") for t, n in parts])
 
 
 def test_a_paste_is_cut_at_the_lines_claude_points_to():
-    reply = split(("Data Analyst", 2, FIRST_LINES + 1), ("Pricing Analyst", FIRST_LINES + 2, ALL_LINES))
-    first, second = split_posts(PASTE, client=PretendClaude(reply))
+    reply = split(("", 1), ("Data Analyst", 2), ("Pricing Analyst", FIRST_LINES + 2))
+    menu, first, second = split_posts(PASTE, client=PretendClaude(reply))
+    assert menu.text == "Home  Jobs  Sign in" and not menu.is_job
     assert first.text.startswith("Data Analyst\nExample Mart") and first.link == LINK and LINK not in first.text
     assert second.text.startswith("Pricing Analyst") and second.link == "" and "Sign in" not in first.text
 
 
 def test_impossible_line_numbers_are_asked_for_again():
-    overlapping, beyond = split(("A", 1, 5), ("B", 5, 8)), split(("A", 1, 999))
-    claude = PretendClaude(overlapping, beyond)
+    claude = PretendClaude(split(("A", 5), ("B", 5)), split(("A", 1), ("B", 999)))
     with pytest.raises(AIError):
         split_posts(PASTE, client=claude)
-    assert "overlap" in claude.sent(1)
+    assert "later than the one before" in claude.sent(1)
+
+
+def test_no_line_is_ever_lost():
+    """Even if Claude skips the start and overlooks the second job, its text is still there to see."""
+    for reply in (split(("Data Analyst", 2)), split(("Data Analyst", 1), ("", FIRST_LINES + 2))):
+        parts = split_posts(PASTE, client=PretendClaude(reply))
+        kept = "\n".join(line for part in parts for line in (part.link, part.text) if line)
+        assert sorted(kept.splitlines()) == sorted(line.strip() for line in PASTE.splitlines() if line.strip())
 
 
 def test_a_list_of_links_is_refused_for_free():

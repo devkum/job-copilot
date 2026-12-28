@@ -18,7 +18,7 @@ from sqlalchemy import func, select
 
 import config
 from ai.client import AIError, AIUnavailable, ask, give_to_job
-from ai.shapes import JobReading, PostSplit
+from ai.shapes import JobReading, PastePart, PostSplit
 from career.checks import check_wording, mentions, only_if_written
 from career.files import FileProblem, check_length, fingerprint
 from db.database import session_scope
@@ -124,13 +124,18 @@ class Post:
     text: str
     link: str = ""
     problem: str = ""      # why it could not be saved, once that has been tried
+    is_job: bool = True    # False for the rest of the paste, such as a website's menu
 
 
 LINK_ONLY = re.compile(r"^https?://\S+$", re.IGNORECASE)
 
 
 def split_posts(text: str, client=None) -> list[Post]:
-    """Cut one long paste into separate job posts. Nothing is saved yet, so you can check the list first."""
+    """
+    Cut one long paste into separate job posts. Nothing is saved yet, so you can check the list first.
+    Claude only says where each part starts. Every line ends up in some part, and parts that are not a job are
+    returned too, so a post that Claude overlooks is still there for you to see.
+    """
     lines = [line.strip() for line in text.splitlines()]
     lines = [line for line in lines if line]
     if lines and all(LINK_ONLY.match(line) for line in lines):
@@ -143,19 +148,23 @@ def split_posts(text: str, client=None) -> list[Post]:
                           f"{config.MAX_PASTE_CHARS:,}. Paste about half of the jobs now and the rest after.")
 
     def find_problem(reply: PostSplit) -> str:
-        """The line ranges have to exist, be in order and not overlap."""
-        end = 0
-        for post in reply.posts:
-            if not end < post.first_line <= post.last_line <= len(lines):
-                return f"The lines of '{post.title}' overlap another post or don't exist."
-            end = post.last_line
-        return "" if reply.posts else "No posts were listed."
+        """The first lines have to exist and be in order."""
+        starts = [part.first_line for part in reply.parts]
+        if starts != sorted(set(starts)) or not all(1 <= n <= len(lines) for n in starts):
+            return "Every first_line must be a line that exists, and each must be later than the one before."
+        return "" if any(part.kind == "job" for part in reply.parts) else "No part was marked as a job."
 
     numbered = "\n".join(f"{number}: {line}" for number, line in enumerate(lines, start=1))
     split = ask("split_posts", numbered, PostSplit, client=client, find_problem=find_problem)
+    parts = split.parts
+    if parts[0].first_line > 1:
+        parts = [PastePart(first_line=1, kind="other", title=""), *parts]
     posts = []
-    for found in split.posts:
-        own = lines[found.first_line - 1:found.last_line]
+    for found, following in zip(parts, [*parts[1:], None]):
+        own = lines[found.first_line - 1:following.first_line - 1 if following else None]
+        if found.kind == "other":
+            posts.append(Post(title=own[0][:80], text="\n".join(own), is_job=False))
+            continue
         # A link on a line of its own, at the top or bottom of a post, is that post's address.
         link = next((line for line in (*own[:3], *own[-3:]) if LINK_ONLY.match(line)), "")
         posts.append(Post(title=" ".join(found.title.split()) or own[0][:80],
