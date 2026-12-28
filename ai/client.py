@@ -82,13 +82,14 @@ def load_prompt(name: str) -> str:
     return (config.PROMPTS_DIR / f"{name}.md").read_text(encoding="utf-8")
 
 
-def ask(step: str, text: str, reply_shape: type[Reply], client=None) -> Reply:
+def ask(step: str, text: str, reply_shape: type[Reply], client=None, find_problem=None) -> Reply:
     """
     Send one request to Claude and return its reply as a reply_shape object.
 
     step         names the prompt file in ai/prompts, and labels the cost record
     text         the material Claude should work on
     client       tests pass a pretend one here, so they never call the real API
+    find_problem an optional extra check. It gets the reply and returns what is wrong, or '' if it is fine
     """
     if client is None:
         if not has_api_key():
@@ -123,6 +124,10 @@ def ask(step: str, text: str, reply_shape: type[Reply], client=None) -> Reply:
             # List only which fields were wrong, not the content.
             problem = ("empty reply." if isinstance(error, IndexError) else
                        "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors()[:5]))
+            continue
+        problem = find_problem(reply) if find_problem else ""
+        if problem:
+            _save_usage(step, response, "incomplete")
             continue
         _save_usage(step, response, "ok")
         return reply
