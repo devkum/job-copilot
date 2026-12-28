@@ -8,7 +8,7 @@ They answer three questions about a sentence Claude wrote:
 The last one catches tools the app has never heard of. It can also flag a harmless word, so a
 result here is a prompt to look, not proof that something is wrong.
 
-Step 3 (tailoring resumes) will use the same checks.
+Reading a job post uses them too, and so will step 3 (tailoring resumes).
 """
 
 import re
@@ -55,6 +55,11 @@ def mentions(term: str, text: str) -> bool:
     term = " ".join(term.split())
     text = " ".join(text.split())
     return bool(term) and re.search(rf"(?<!\w){re.escape(term)}(?!\w)", text, re.IGNORECASE) is not None
+
+
+def only_if_written(value: str, text: str) -> str:
+    """Keep a detail Claude reported only if the text really contains it. Otherwise return ''."""
+    return value.strip() if mentions(value, text) else ""
 
 
 def new_skills(wording: str, source: str, known_skills: list[str]) -> list[str]:

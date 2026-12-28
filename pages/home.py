@@ -34,6 +34,8 @@ if to_check:
 elif approved:
     st.page_link("pages/resume_review.py", label="Next: review your resume for weak spots",
                  icon=":material/arrow_forward:")
+if approved:
+    st.page_link("pages/jobs.py", label="Match a job with your approved facts", icon=":material/arrow_forward:")
 
 # --- Resume upload ---------------------------------------------------------------------
 st.subheader("Add your resume")

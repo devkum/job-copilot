@@ -36,6 +36,7 @@ h1 {font-size: 1.9rem !important;}
 
 page = st.navigation([
     st.Page("pages/home.py", title="Home", icon=":material/home:", default=True),
+    st.Page("pages/jobs.py", title="Jobs", icon=":material/work:"),
     st.Page("pages/career_facts.py", title="Career facts", icon=":material/fact_check:"),
     st.Page("pages/quick_add.py", title="Quick add", icon=":material/add_circle:"),
     st.Page("pages/resume_review.py", title="Resume review", icon=":material/rate_review:"),

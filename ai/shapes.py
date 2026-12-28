@@ -91,3 +91,39 @@ class ResumeReview(BaseModel):
 
 class BetterWording(BaseModel):
     wording: str = Field(description="The improved bullet, or the current one if the answer adds nothing.")
+
+
+# --- Reading a job post ------------------------------------------------------------------
+
+class FoundRequirement(BaseModel):
+    wording: str = Field(description="The requirement in under 20 words, using the post's own terms.")
+    lines: list[int] = Field(description="The line or lines of the post it comes from.")
+    importance: Literal["must", "nice"]
+    kind: Literal["technical", "analytical", "strategic", "operational", "communication", "leadership"]
+    skills: list[str] = Field(description="Tools and named skills in it, spelled as the post spells them. Often empty.")
+
+
+class JobReading(BaseModel):
+    company: str = Field(description="Copied exactly, or empty.")
+    title: str = Field(description="Copied exactly, or empty.")
+    location: str = Field(description="Copied exactly, or empty.")
+    employment_type: str = Field(description="Such as Full-time. Copied exactly, or empty.")
+    seniority: str = Field(description="Such as Senior or Associate. Copied exactly, or empty.")
+    salary: str = Field(description="Copied exactly, or empty.")
+    experience_needed: str = Field(description="Such as 3-5 years. Copied exactly, or empty.")
+    education: str = Field(description="Copied exactly, or empty.")
+    requirements: list[FoundRequirement]
+
+
+# --- Matching a job with your facts --------------------------------------------------------
+
+class RequirementMatch(BaseModel):
+    requirement: str = Field(description="For example R1.")
+    level: Literal["strong", "partial", "gap"]
+    evidence: list[str] = Field(description="IDs such as F-007 or E-02, best first. Empty for a gap.")
+    explanation: str = Field(description="One sentence, to the person, on why these support it or why nothing does.")
+    missing: str = Field(description="What the requirement asks for that the evidence does not show, or empty.")
+
+
+class JobMatch(BaseModel):
+    matches: list[RequirementMatch]

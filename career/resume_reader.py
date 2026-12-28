@@ -17,7 +17,7 @@ import config
 from ai.client import EMAIL, PHONE, ask
 from ai.shapes import FoundFact, ResumeReading
 from career import store
-from career.checks import mentions
+from career.checks import mentions, only_if_written
 from career.files import FileProblem, fingerprint, join_lines, read_file
 from db.database import session_scope
 from db.models import DRAFT, REMOVED, Experience, Skill, SourceDocument
@@ -51,11 +51,6 @@ def _text_of(numbers: list[int], lines: list[str]) -> str:
     return join_lines([lines[n - 1] for n in numbers if 1 <= n <= len(lines)])
 
 
-def _only_if_written(value: str, text: str) -> str:
-    """Keep a detail only if the resume really contains it."""
-    return value.strip() if mentions(value, text) else ""
-
-
 def _skills_in(found: FoundFact, wording: str, listed: dict[str, str]) -> list[str]:
     """The skills a fact really names, using the skills section's spelling where Claude matched one."""
     return [listed.get(s.skill.strip().lower(), s.written) for s in found.skills if mentions(s.written, wording)]
@@ -79,18 +74,18 @@ def _save_reading(name: str, content: bytes, lines: list[str], mark: str, readin
         experience_ids: dict[int, int] = {}
         for found in reading.experiences:
             used.update(found.lines)
-            organisation = _only_if_written(found.organisation, full_text) or _text_of(found.lines, lines)
+            organisation = only_if_written(found.organisation, full_text) or _text_of(found.lines, lines)
             if not organisation:
                 continue
-            title = _only_if_written(found.title, full_text)
-            start = _only_if_written(found.start_date, full_text)
+            title = only_if_written(found.title, full_text)
+            start = only_if_written(found.start_date, full_text)
             experience = next((e for e in existing if (e.organisation.lower(), e.title.lower(), e.start_date)
                                == (organisation.lower(), title.lower(), start)), None)
             if experience is None:
                 experience = Experience(
                     kind=found.kind, organisation=organisation, title=title, start_date=start,
-                    end_date=_only_if_written(found.end_date, full_text),
-                    location=_only_if_written(found.location, full_text),
+                    end_date=only_if_written(found.end_date, full_text),
+                    location=only_if_written(found.location, full_text),
                     status=DRAFT, position=len(existing) + 1)
                 session.add(experience)
                 session.flush()
@@ -130,7 +125,7 @@ def _save_reading(name: str, content: bytes, lines: list[str], mark: str, readin
             new_facts.append(store.create_fact(
                 session, wording=wording, skills=_skills_in(found, wording, listed),
                 experience_id=experience_id, source_id=source.id,
-                work_area=_only_if_written(found.work_area, full_text),
+                work_area=only_if_written(found.work_area, full_text),
                 category=found.category, warning=" ".join(warnings)))
             report.new_facts += 1
 

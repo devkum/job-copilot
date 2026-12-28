@@ -36,3 +36,9 @@ DAILY_BUDGET_USD = 1.00
 # --- Resume review -------------------------------------------------------------------
 LONG_BULLET_WORDS = 45                         # bullets longer than this get a "too long" note
 SIMILAR_FACT = 0.80                            # 0 to 1: how alike two facts must be to be called similar
+
+# --- Job matching --------------------------------------------------------------------
+MIN_JOB_WORDS = 40                             # shorter text is probably a link or a snippet, not a full job post
+# Fit score = points earned / points possible. A strong must-have earns 1 x 3 points, a partial one 0.5 x 3.
+LEVEL_POINTS = {"strong": 1.0, "partial": 0.5, "gap": 0.0}
+IMPORTANCE_WEIGHTS = {"must": 3, "nice": 1}

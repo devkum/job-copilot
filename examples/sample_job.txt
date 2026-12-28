@@ -1,0 +1,26 @@
+Senior Data Analyst
+Example Mart (made-up company)
+Bengaluru, India | Full-time | Hybrid
+
+About us
+Example Mart is a made-up online grocery company, used here to try the app. We move fast and love data.
+
+What you will do
+- Build and own dashboards that store and pricing teams use every day.
+- Find ways to cut the time teams spend on manual reporting.
+- Design and read out A/B tests with product managers.
+- Present findings to senior leadership every month.
+
+What we need
+- 2+ years of experience as a data or business analyst.
+- Strong SQL.
+- Hands-on experience with Tableau or Power BI.
+- Bachelor's degree in statistics, economics, engineering or a similar field.
+- Experience working with pricing or category teams.
+
+Good to have
+- Python for data analysis.
+- Experience with dbt or Airflow.
+- Experience mentoring junior analysts.
+
+We offer health insurance, a learning budget and free snacks.
