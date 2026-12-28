@@ -24,12 +24,18 @@ class FoundExperience(BaseModel):
     lines: list[int] = Field(description="The heading lines for this entry.")
 
 
+class SkillInFact(BaseModel):
+    written: str = Field(description="The skill or tool exactly as these lines write it.")
+    skill: str = Field(description="If the skills section lists the same skill under another spelling, "
+                                   "that spelling. Otherwise the same as written.")
+
+
 class FoundFact(BaseModel):
     lines: list[int] = Field(description="All the lines that make up this one bullet, in order.")
     experience_ref: int | None = Field(description="The ref of the entry it belongs to, or null if unclear.")
     work_area: str = Field(description="The sub-heading it sits under, without any tagline, or empty.")
     category: Category
-    skills: list[str] = Field(description="Skills and tools named in these lines, spelled as written.")
+    skills: list[SkillInFact] = Field(description="Skills and tools named in these lines.")
 
 
 class FoundSkill(BaseModel):

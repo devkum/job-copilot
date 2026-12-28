@@ -15,7 +15,7 @@ from sqlalchemy import select
 
 import config
 from ai.client import EMAIL, PHONE, ask
-from ai.shapes import ResumeReading
+from ai.shapes import FoundFact, ResumeReading
 from career import store
 from career.checks import mentions
 from career.files import FileProblem, fingerprint, join_lines, read_file
@@ -56,6 +56,11 @@ def _only_if_written(value: str, text: str) -> str:
     return value.strip() if mentions(value, text) else ""
 
 
+def _skills_in(found: FoundFact, wording: str, listed: dict[str, str]) -> list[str]:
+    """The skills a fact really names, using the skills section's spelling where Claude matched one."""
+    return [listed.get(s.skill.strip().lower(), s.written) for s in found.skills if mentions(s.written, wording)]
+
+
 def _save_reading(name: str, content: bytes, lines: list[str], mark: str, reading: ResumeReading) -> ReadingReport:
     report = ReadingReport()
     full_text = "\n".join(lines)
@@ -92,6 +97,14 @@ def _save_reading(name: str, content: bytes, lines: list[str], mark: str, readin
                 existing.append(experience)
             experience_ids[found.ref] = experience.id
 
+        # The skills section. These spellings come first, so facts can reuse them.
+        listed: dict[str, str] = {}
+        for found in reading.skills:
+            used.add(found.line)
+            if mentions(found.name, _text_of([found.line], lines)):
+                listed[found.name.strip().lower()] = found.name
+                store._find_or_make_skill(session, found.name, found.group.strip())
+
         # Facts.
         lines_in_facts: set[int] = set()
         new_facts = []
@@ -115,17 +128,12 @@ def _save_reading(name: str, content: bytes, lines: list[str], mark: str, readin
             if experience_id is None:
                 warnings.append("Not linked to a job. Choose one with Edit.")
             new_facts.append(store.create_fact(
-                session, wording=wording, skills=[s for s in found.skills if mentions(s, wording)],
+                session, wording=wording, skills=_skills_in(found, wording, listed),
                 experience_id=experience_id, source_id=source.id,
                 work_area=_only_if_written(found.work_area, full_text),
                 category=found.category, warning=" ".join(warnings)))
             report.new_facts += 1
 
-        # The skills section.
-        for found in reading.skills:
-            used.add(found.line)
-            if mentions(found.name, _text_of([found.line], lines)):
-                store._find_or_make_skill(session, found.name, found.group.strip())
         # Link facts to every listed skill they name, including any Claude overlooked.
         for skill in _all_skills(session):
             for fact in new_facts:

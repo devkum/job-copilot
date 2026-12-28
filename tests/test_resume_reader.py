@@ -3,12 +3,16 @@
 import pytest
 
 import config
-from ai.shapes import FoundExperience, FoundFact, FoundSkill, OtherLine, ResumeReading
+from ai.shapes import FoundExperience, FoundFact, FoundSkill, OtherLine, ResumeReading, SkillInFact
 from career import store
 from career.files import FileProblem
 from career.resume_reader import add_resume
 from db.models import APPROVED, DRAFT
 from tests.conftest import PretendClaude
+
+
+def named(written, skill=None) -> SkillInFact:
+    return SkillInFact(written=written, skill=skill or written)
 
 
 def reading(**changes) -> ResumeReading:
@@ -18,8 +22,8 @@ def reading(**changes) -> ResumeReading:
         experiences=[FoundExperience(ref=1, kind="job", organisation="Acme Foods", title="Data Analyst",
                                      location="Pune, India", start_date="03/2022", end_date="04/2024", lines=[6])],
         facts=[
-            FoundFact(lines=[8], experience_ref=1, work_area="Reporting", category="achievement", skills=["SQL"]),
-            FoundFact(lines=[10], experience_ref=1, work_area="Pricing", category="responsibility", skills=["Python"]),
+            FoundFact(lines=[8], experience_ref=1, work_area="Reporting", category="achievement", skills=[named("SQL")]),
+            FoundFact(lines=[10], experience_ref=1, work_area="Pricing", category="responsibility", skills=[named("Python")]),
             FoundFact(lines=[11], experience_ref=1, work_area="Pricing", category="responsibility", skills=[]),
         ],
         skills=[FoundSkill(name=n, group="Data", line=4) for n in ("SQL", "Python", "Tableau")],
@@ -48,13 +52,21 @@ def test_a_skipped_bullet_is_reported(sample_docx):
 
 def test_details_the_resume_does_not_contain_are_dropped(sample_docx):
     wrong = reading().experiences[0].model_copy(update={"end_date": "12/2025", "title": "Head of Data"})
-    facts = [reading().facts[0].model_copy(update={"skills": ["SQL", "Tableau"], "work_area": "Leadership"})]
+    facts = [reading().facts[0].model_copy(update={"skills": [named("SQL"), named("Tableau")], "work_area": "Leadership"})]
     skills = [FoundSkill(name="Snowflake", group="Data", line=4)]
     add_resume("cv.docx", sample_docx, client=PretendClaude(reading(experiences=[wrong], facts=facts, skills=skills)))
     job, fact = store.list_experiences()[0], store.list_facts()[0]
     assert (job.end_date, job.title, job.start_date) == ("", "", "03/2022")
     assert [s.name for s in fact.skills] == ["SQL"] and fact.work_area == ""
     assert "Snowflake" not in [s.name for s in store.list_skills()]
+
+
+def test_a_fact_uses_the_skills_sections_spelling(sample_docx):
+    facts = [reading().facts[0].model_copy(update={"skills": [named("sales dashboard", "Tableau"),
+                                                              named("weekly reporting", "Reporting tools")]})]
+    add_resume("cv.docx", sample_docx, client=PretendClaude(reading(facts=facts)))
+    # "Tableau" is in the skills section, so that name is used. "Reporting tools" isn't, so the resume's own words are.
+    assert {s.name for s in store.list_facts()[0].skills} == {"SQL", "Tableau", "weekly reporting"}
 
 
 def test_bad_line_numbers_and_unknown_jobs_do_not_break_it(sample_docx):

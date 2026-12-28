@@ -76,6 +76,22 @@ def test_a_new_skill_is_linked_to_facts_that_name_it():
     assert [s.name for s in store.list_facts()[0].skills] == ["Tableau"]
 
 
+def test_repeated_skills_are_found_and_merged():
+    for listed in ("A/B testing", "Google Apps Script", "simulation", "Claude", "Claude Code"):
+        store.add_skill(listed, "Listed")
+    add("Ran A/B tests and scenario simulations with Apps Script.",
+        skills=["A/B tests", "scenario simulations", "Apps Script", "Excel"])
+    pairs = store.possible_repeats()
+    assert {(keep.name, extra.name) for keep, extra in pairs} == {
+        ("A/B testing", "A/B tests"), ("simulation", "scenario simulations"), ("Google Apps Script", "Apps Script")}
+    for keep, extra in pairs:
+        store.merge_skills(keep.id, extra.id)
+    fact = store.list_facts()[0]
+    assert [s.name for s in fact.skills] == ["A/B testing", "Excel", "Google Apps Script", "simulation"]
+    assert fact.wording == "Ran A/B tests and scenario simulations with Apps Script."
+    assert store.possible_repeats() == []
+
+
 def test_backup_opens_and_holds_the_data(tmp_path):
     add()
     config.UPLOADS_DIR.mkdir()

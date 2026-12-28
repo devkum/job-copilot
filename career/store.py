@@ -191,6 +191,39 @@ def add_skill(name: str, group: str) -> None:
                 fact.skills.append(skill)
 
 
+def _root_words(name: str) -> set[str]:
+    """'Scenario simulations' gives {'scenario', 'simulation'}, so small spelling differences don't matter."""
+    return {word.removesuffix("s").removesuffix("ing") for word in name.lower().split()}
+
+
+def possible_repeats() -> list[tuple[Skill, Skill]]:
+    """
+    Pairs that may be one skill under two names: (the one from your skills list, the one found only in a fact).
+    Two skills you listed yourself are never paired, so Claude and Claude Code are left alone.
+    """
+    skills = list_skills()
+    pairs = []
+    for extra in (s for s in skills if not s.group):
+        words = _root_words(extra.name)
+        for listed in (s for s in skills if s.group):
+            if words <= _root_words(listed.name) or _root_words(listed.name) <= words:
+                pairs.append((listed, extra))
+                break
+    return pairs
+
+
+def merge_skills(keep_id: int, repeat_id: int) -> None:
+    """Move the repeat's facts to the skill you keep, then delete the repeat. No fact's wording changes."""
+    with session_scope() as session:
+        keep, repeat = session.get(Skill, keep_id), session.get(Skill, repeat_id)
+        for fact in list(repeat.facts):
+            if keep not in fact.skills:
+                fact.skills.append(keep)
+            fact.skills.remove(repeat)
+        session.flush()
+        session.delete(repeat)
+
+
 def active_facts(skill: Skill) -> list[Evidence]:
     return [fact for fact in skill.facts if fact.status != REMOVED]
 

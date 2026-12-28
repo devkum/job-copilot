@@ -180,6 +180,18 @@ with add_tab:
 with skills_tab:
     st.write("Tick a skill if you could answer interview questions about it. "
              "Facts shows how many of your facts mention it.")
+    if repeats := store.possible_repeats():
+        with st.container(border=True):
+            st.markdown("**Possible repeats**")
+            st.write("Merge a pair if both names mean the same skill. Your facts keep their wording.")
+            for listed, extra in repeats:
+                names, button = st.columns([5, 3], vertical_alignment="center")
+                names.text(f"{extra.name}  and  {listed.name}")
+                with button, st.container(horizontal_alignment="right"):
+                    if st.button(f"Keep only {listed.name}", key=f"merge{extra.id}"):
+                        store.merge_skills(listed.id, extra.id)
+                        st.rerun()
+
     skills = store.list_skills()
     if skills:
         table = pd.DataFrame([{"id": s.id, "Approved": s.status == APPROVED, "Skill": s.name, "Group": s.group,
