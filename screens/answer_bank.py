@@ -1,4 +1,4 @@
-"""pages/answer_bank.py: your standard answers for application forms."""
+"""screens/answer_bank.py: your standard answers for application forms."""
 
 import streamlit as st
 

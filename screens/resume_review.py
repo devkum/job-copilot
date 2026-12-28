@@ -1,4 +1,4 @@
-"""pages/resume_review.py: weak spots in your main resume, with a question to fix each one."""
+"""screens/resume_review.py: weak spots in your main resume, with a question to fix each one."""
 
 import streamlit as st
 

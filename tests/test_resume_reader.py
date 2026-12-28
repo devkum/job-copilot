@@ -93,10 +93,9 @@ def test_a_newer_resume_only_adds_what_changed(sample_docx):
                       "Supported the pricing team with Python scripts and SQL.", "Ran the weekly stock meeting."])
     report = add_resume("cv2.txt", newer.encode(), client=PretendClaude(reading(skills=[])))
     facts = store.list_facts()
-    assert (report.already_saved, report.new_facts) == (1, 2)
-    assert "Very similar to F-002" in facts[3].warning
+    assert (report.already_saved, report.new_facts, report.changes) == (1, 1, 2)
     assert len(store.list_experiences()) == 1
-    assert [f.status for f in facts] == [APPROVED] * 3 + [DRAFT] * 2
+    assert [f.status for f in facts] == [APPROVED] * 3 + [DRAFT]
 
 
 def test_contact_details_are_found_by_code_and_never_overwritten(sample_docx):

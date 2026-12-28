@@ -5,7 +5,7 @@ Each class is one table (think: one sheet), and each line inside it is a column.
 A "ForeignKey" column holds the ID of a row in another table, like a lookup key.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import Column, ForeignKey, String, Table, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -17,6 +17,16 @@ REMOVED = "removed"      # hidden, not deleted, so it can be brought back and it
 
 CATEGORIES = ["achievement", "responsibility", "project", "education", "certification"]
 EXPERIENCE_KINDS = ["job", "project", "education"]
+
+
+def fact_code(number: int) -> str:
+    """The ID people see and resume bullets cite, e.g. F-007."""
+    return f"F-{number:03d}"
+
+
+def entry_code(number: int) -> str:
+    """The ID a match cites for a degree or for years worked, e.g. E-02."""
+    return f"E-{number:02d}"
 
 
 class Base(DeclarativeBase):
@@ -85,8 +95,7 @@ class Experience(Timestamps, Base):
 
     @property
     def code(self) -> str:
-        """The ID a match cites for a degree or for years worked, e.g. E-02."""
-        return f"E-{self.id:02d}"
+        return entry_code(self.id)
 
 
 class Evidence(Timestamps, Base):
@@ -112,8 +121,7 @@ class Evidence(Timestamps, Base):
 
     @property
     def code(self) -> str:
-        """The ID people see and resume bullets cite, e.g. F-007."""
-        return f"F-{self.id:03d}"
+        return fact_code(self.id)
 
 
 class Skill(Timestamps, Base):
@@ -136,6 +144,28 @@ class Answer(Timestamps, Base):
     hint: Mapped[str] = mapped_column(Text, default="")
     answer: Mapped[str] = mapped_column(Text, default="")
     ask_each_time: Mapped[bool] = mapped_column(default=False)     # check with you before using it
+
+
+class Setting(Base):
+    """A choice you made in the app, such as which Claude model to use."""
+    __tablename__ = "setting"
+    name: Mapped[str] = mapped_column(String, primary_key=True)
+    value: Mapped[str] = mapped_column(String, default="")
+
+
+class ResumeChange(Timestamps, Base):
+    """One difference between a new version of your resume and what the app had. You decide what happens to it."""
+    __tablename__ = "resume_change"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source_id: Mapped[int] = mapped_column(ForeignKey("source_document.id"))       # the new resume
+    kind: Mapped[str] = mapped_column(String)            # changed, gone, end date, headline or summary
+    evidence_id: Mapped[int | None] = mapped_column(ForeignKey("evidence.id"))
+    experience_id: Mapped[int | None] = mapped_column(ForeignKey("experience.id"))
+    new_text: Mapped[str] = mapped_column(Text, default="")                        # empty when it is gone
+    status: Mapped[str] = mapped_column(String, default="open")                    # open, accepted or kept
+
+    fact: Mapped[Evidence | None] = relationship(lazy="joined")
+    experience: Mapped[Experience | None] = relationship(lazy="joined")
 
 
 class ReviewNote(Timestamps, Base):
@@ -162,6 +192,10 @@ CHECKED = "checked"      # you have, so it can be matched
 IMPORTANCE = ["must", "nice"]
 REQUIREMENT_KINDS = ["technical", "analytical", "strategic", "operational", "communication", "leadership"]
 LEVELS = ["strong", "partial", "gap"]
+
+# Where a job stands. "closed" means you decided not to go on with it.
+STAGES = ["saved", "applied", "interview", "offer", "rejected", "closed"]
+AFTER_APPLYING = ["applied", "interview", "offer", "rejected", "closed"]
 
 # Which facts, and which jobs or degrees, back up each match.
 match_evidence = Table(
@@ -196,7 +230,18 @@ class Job(Timestamps, Base):
     warning: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String, default=TO_CHECK)  # to check, checked or removed
     matched_at: Mapped[datetime | None] = mapped_column()
-    matched_mark: Mapped[str] = mapped_column(String, default="")  # fingerprint of what the match was based on
+    matched_mark: Mapped[str] = mapped_column(String, default="")  # step 2's version of the next line, kept for old matches
+    matched_facts: Mapped[str] = mapped_column(Text, default="")   # each fact's fingerprint at the time of the match
+    matched_model: Mapped[str] = mapped_column(String, default="")
+
+    # Tracking (step 3)
+    stage: Mapped[str] = mapped_column(String, default="saved")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    next_step: Mapped[str] = mapped_column(String, default="")     # such as Follow up, or Interview with Priya
+    next_step_on: Mapped[date | None] = mapped_column()
+    applied_on: Mapped[date | None] = mapped_column()
+    applied_fit: Mapped[int | None] = mapped_column()
+    applied_record: Mapped[str] = mapped_column(Text, default="")  # the match and resume as they were when you applied
 
     requirements: Mapped[list["Requirement"]] = relationship(
         back_populates="job", order_by="Requirement.id", lazy="selectin", cascade="all, delete-orphan")
@@ -206,11 +251,20 @@ class Job(Timestamps, Base):
         return ", ".join(part for part in (self.title, self.company) if part) or f"Job {self.id}"
 
 
+class JobEvent(Base):
+    """One line in a job's history, such as Applied or Interview."""
+    __tablename__ = "job_event"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_id: Mapped[int] = mapped_column(ForeignKey("job.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(default=datetime.now)
+    what: Mapped[str] = mapped_column(String)
+
+
 class Requirement(Timestamps, Base):
     """One thing a job asks for."""
     __tablename__ = "requirement"
     id: Mapped[int] = mapped_column(primary_key=True)
-    job_id: Mapped[int] = mapped_column(ForeignKey("job.id"))
+    job_id: Mapped[int] = mapped_column(ForeignKey("job.id"), index=True)
     wording: Mapped[str] = mapped_column(Text)                     # short version, which you can edit
     job_text: Mapped[str] = mapped_column(Text, default="")        # the lines of the post it came from
     importance: Mapped[str] = mapped_column(String, default="must")
@@ -248,5 +302,8 @@ class AIUsage(Base):
     model: Mapped[str] = mapped_column(String)
     input_tokens: Mapped[int] = mapped_column(default=0)
     output_tokens: Mapped[int] = mapped_column(default=0)
+    cache_read_tokens: Mapped[int] = mapped_column(default=0)      # part of input_tokens, at the reduced price
+    cache_write_tokens: Mapped[int] = mapped_column(default=0)     # part of input_tokens, at 1.25 times the price
+    job_id: Mapped[int | None] = mapped_column(index=True)         # the job it was for, if any
     cost_usd: Mapped[float] = mapped_column(default=0.0)
     outcome: Mapped[str] = mapped_column(String, default="ok")

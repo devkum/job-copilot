@@ -18,7 +18,7 @@ def main() -> None:
         return
     try:
         # Looking up the model proves the key works and that it may use this model. It is free.
-        model = anthropic.Anthropic().models.retrieve(config.MODEL)
+        model = anthropic.Anthropic().models.retrieve(config.DEFAULT_MODEL)
         print(f"READY: your key works and can use {model.display_name}.")
     except anthropic.AuthenticationError:
         print("NOT READY: Claude rejected the key. Check it in your .env file.")
