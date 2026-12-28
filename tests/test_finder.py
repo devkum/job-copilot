@@ -144,17 +144,9 @@ def test_a_job_that_is_gone_says_so(web):
     assert "taken down" in post.problem and post.to_paste
 
 
-def test_following_a_company(web):
-    web["lever"] = [lever_job()]
-    assert finder.follow("https://jobs.lever.co/sample-foods/") == "Sample Foods"
-    assert finder.followed() == {"lever/sample-foods": "Sample Foods"}
-    for bad in ("https://jobs.lever.co/sample-foods", "https://example.com/careers", "https://jobs.lever.co/"):
-        with pytest.raises(SiteProblem):
-            finder.follow(bad)
-    embedded = "https://boards.greenhouse.io/embed/job_board?for=samplepay"
-    assert sources.board_from_link(embedded) == "greenhouse/samplepay"
-    finder.unfollow(["lever/sample-foods"])
-    assert finder.followed() == {}
+def test_links_to_a_companys_job_list():
+    assert sources.board_from_link("https://boards.greenhouse.io/embed/job_board?for=samplepay") == "greenhouse/samplepay"
+    assert sources.board_from_link("https://jobs.lever.co/") == sources.board_from_link("https://example.com/careers") == ""
 
 
 def test_places_you_typed_yourself(web, monkeypatch):
@@ -171,3 +163,29 @@ def test_places_you_typed_yourself(web, monkeypatch):
     assert finder.last_search().cities == ["Berlin, Germany"]
     assert finder.place_fits("Remote - Europe", ["Remote"]) and not finder.place_fits("Pune, India", ["Remote"])
     assert finder.place_fits("Pune, India", ["Pune", "Singapore"]) and not finder.place_fits("Oslo", ["Pune", "Singapore"])
+
+
+def test_removed_jobs_stay_out_of_later_searches(web, monkeypatch):
+    """Not even as the copy on another site, or posted again with a new link."""
+    monkeypatch.setattr(config, "COMPANIES", {"greenhouse/samplepay": "Sample Pay"})
+    web["hiringcafe"] = cafe(cafe_job(title="Product Analyst", company="Sample Pay"))
+    web["greenhouse"] = {"jobs": [greenhouse_job()]}
+    search = Search(["Product analyst"], PLACES)
+
+    ids = finder.remove_listings(finder.search_jobs(search).listings, "Low pay")
+    assert finder.search_jobs(search).listings == []
+    web["greenhouse"] = {"jobs": []}
+    assert finder.search_jobs(search).listings == []
+    web["greenhouse"] = {"jobs": [greenhouse_job(number=2)]}
+    assert finder.search_jobs(search).listings == []
+
+    # The same title in another city is a different job.
+    web["greenhouse"] = {"jobs": [greenhouse_job(number=3, place="Pune, India")]}
+    assert [job.location for job in finder.search_jobs(search).listings] == ["Pune, India"]
+    finder.bring_back(ids)
+    assert finder.removed_listings() == [] and len(finder.search_jobs(search).listings) == 1
+
+
+def test_pay_is_shown_when_the_site_gives_it(web):
+    web["hiringcafe"] = cafe(cafe_job().replace("- **Posted", "- **Compensation:** ₹20,00,000/yr\n- **Posted"))
+    assert finder.search_jobs(Search(["Data analyst"], ["Pune"])).listings[0].pay == "₹20,00,000/yr"

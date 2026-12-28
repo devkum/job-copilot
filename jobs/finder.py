@@ -1,9 +1,9 @@
 """
 jobs/finder.py: finds jobs for you to look through, and gets the full text of the ones you pick.
 
-A search asks Hiring Cafe once for every title and place, and reads the job list of every company you follow.
-Code then drops what doesn't fit, merges repeats and marks what you already saved. Claude is not used, so a
-search is free. It only starts costing something when you save jobs, because Claude then reads each one.
+A search asks Hiring Cafe once for every title and place, and looks at every company you follow (companies.py).
+Code then drops what doesn't fit or what you removed before, merges repeats and marks what you already saved.
+Claude is not used, so a search is free. It only starts costing something when you save jobs, because Claude then reads each one.
 """
 
 import json
@@ -13,15 +13,16 @@ from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
 from urllib.parse import quote
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 import config
 from ai.client import estimate_cost
 from career.files import FileProblem
 from db.database import session_scope
-from db.models import REMOVED, Job
+from db.models import REMOVED, Job, RemovedListing
 from db.settings import load_choice, save_choice
 from jobs import sources
+from jobs.companies import CAFE, followed
 from jobs.job_reader import LINK_ONLY, Post, same_link
 from jobs.sources import Listing, SiteProblem
 
@@ -45,35 +46,6 @@ class Results:
 def last_search() -> Search:
     saved = load_choice("search")
     return Search(**json.loads(saved)) if saved else Search()
-
-
-# --- Companies you follow --------------------------------------------------------------
-
-def followed() -> dict[str, str]:
-    """The companies whose own job lists are searched: {"lever/paytm": "Paytm"}"""
-    saved = load_choice("companies")
-    return json.loads(saved) if saved else dict(config.COMPANIES)
-
-
-def follow(link: str) -> str:
-    """Add a company from a link to its job list, or to one of its jobs. Returns its name."""
-    board = sources.board_from_link(link)
-    if not board:
-        raise SiteProblem("That is not a job list on Greenhouse, Lever or Ashby. The link should contain "
-                          "greenhouse.io, lever.co or ashbyhq.com.")
-    companies = followed()
-    if board in companies:
-        raise SiteProblem(f"You already follow {companies[board]}.")
-    jobs = sources.company_jobs(board)      # also proves that the list exists
-    own_name = jobs[0].company if jobs else ""
-    code = board.split("/")[1]
-    companies[board] = own_name if own_name not in ("", code) else re.sub(r"[-_.]+|%20", " ", code).title()
-    save_choice("companies", json.dumps(companies))
-    return companies[board]
-
-
-def unfollow(boards: list[str]) -> None:
-    save_choice("companies", json.dumps({b: name for b, name in followed().items() if b not in boards}))
 
 
 # --- Searching -------------------------------------------------------------------------
@@ -110,11 +82,12 @@ def place_fits(location: str, cities: list[str]) -> bool:
     return bool(re.search(r"\bindia\b", place)) and not other_city and place.count(",") < 2
 
 
-def _ask_hiring_cafe(title: str, city: str, search: Search) -> list[Listing]:
+def _ask_hiring_cafe(title: str, city: str, search: Search, companies: list[str] | None = None) -> list[Listing]:
     if city not in config.CITIES:
         # Hiring Cafe knows which places a job covers, even when it says "Germany or Europe", so trust its answer.
-        return sources.search_hiring_cafe(title, city, search.days, search.max_years)
-    found = sources.search_hiring_cafe(title, config.CITIES[city]["place"], search.days, search.max_years)
+        return sources.search_hiring_cafe(title, city, search.days, search.max_years, companies)
+    found = sources.search_hiring_cafe(title, config.CITIES[city]["place"], search.days, search.max_years,
+                                       companies)
     return [job for job in found if place_fits(job.location, search.cities)]
 
 
@@ -131,7 +104,13 @@ def search_jobs(search: Search, on_progress=None) -> Results:
     if len(questions) > config.MAX_SEARCHES:
         raise SiteProblem(f"That is {len(questions)} searches (titles times places) and the limit is "
                           f"{config.MAX_SEARCHES}. Pick fewer titles or places.")
-    questions += [(name, sources.company_jobs, (board, name)) for board, name in followed().items()]
+    companies = followed()
+    if through_cafe := [name for board, name in companies.items() if board.startswith(CAFE)]:
+        # A second question for each title and place, about only these companies.
+        questions += [(f"Hiring Cafe, your companies, {title} in {city}", _ask_hiring_cafe,
+                       (title, city, search, through_cafe)) for title in search.titles for city in search.cities]
+    questions += [(name, sources.company_jobs, (board, name))
+                  for board, name in companies.items() if not board.startswith(CAFE)]
 
     def answer(question):
         name, ask, details = question
@@ -151,11 +130,29 @@ def search_jobs(search: Search, on_progress=None) -> Results:
                 problems.append(problem)
             if on_progress:
                 on_progress(number, len(questions))
-    return _sort_out(found, problems, search)
+    results = _sort_out(found, problems, search)
+    _get_missing_texts(results.listings)
+    return results
+
+
+def _get_missing_texts(listings: list[Listing]) -> None:
+    """
+    Greenhouse leaves the text out of its lists, and the app needs it to see what a post says about visas. It is
+    only fetched for the jobs that fit. If that fails the job is still shown, just without a note about visas.
+    """
+    def fetch(job: Listing) -> None:
+        try:
+            job.text = sources.read_job(job.site, job.board, job.job_id).text
+        except (SiteProblem, AttributeError, KeyError, TypeError, ValueError):
+            pass
+
+    with ThreadPoolExecutor(config.SITES_AT_ONCE) as helpers:
+        list(helpers.map(fetch, [job for job in listings if job.site == "greenhouse" and not job.text]))
 
 
 def _sort_out(found: list[Listing], problems: list[str], search: Search) -> Results:
     oldest = date.today() - timedelta(days=search.days)
+    unwanted = _unwanted()
     kept: dict[tuple, Listing] = {}
     # A company's own list comes first, so that copy wins over the same job on Hiring Cafe.
     for job in sorted(found, key=lambda job: job.site == "hiringcafe"):
@@ -165,13 +162,57 @@ def _sort_out(found: list[Listing], problems: list[str], search: Search) -> Resu
         if job.site != "hiringcafe" and not (
                 title_fits(job.title, search.titles) and place_fits(job.location, search.cities)):
             continue
+        if unwanted & {same_link(job.link), _describe(job)}:
+            continue
         company = re.sub(r"\b(inc|ltd|limited|pvt|private)\b|\W", "", job.company.lower())
-        kept.setdefault((company, " ".join(re.findall(r"\w+", job.title.lower()))), job)
+        first = kept.setdefault((company, " ".join(re.findall(r"\w+", job.title.lower()))), job)
+        if first.site != job.site:
+            first.copies.append(job.link)
     newest = sorted(kept.values(), key=lambda job: job.posted or date.min, reverse=True)
     fitting = [job for job in newest if title_fits(job.title, search.titles)]
     # sorted() keeps the order of equals, so each of the two groups stays newest first.
     return Results(listings=sorted(fitting, key=lambda job: not title_is_close(job.title, search.titles)),
                    similar=[job for job in newest if not title_fits(job.title, search.titles)], problems=problems)
+
+
+# --- Results you don't want ------------------------------------------------------------
+
+REASONS = ["Not relevant", "Low pay", "Not a match", "No visa sponsorship"]
+
+
+def _describe(job: Listing | RemovedListing) -> str:
+    """Finds a job again when it is posted a second time with a new link."""
+    return " | ".join(" ".join(part.lower().split()) for part in (job.title, job.company, job.location))
+
+
+def remove_listings(listings: list[Listing], reason: str) -> list[int]:
+    """Leave these jobs out from now on. Returns the numbers that bring_back needs."""
+    if reason not in REASONS:
+        raise ValueError("Pick one of the reasons.")
+    with session_scope() as session:
+        removed = [RemovedListing(
+            title=job.title, company=job.company, location=job.location, link=job.link, reason=reason,
+            links="\n".join(same_link(link) for link in [job.link, *job.copies])) for job in listings]
+        session.add_all(removed)
+        session.flush()      # gives each one its number
+        return [job.id for job in removed]
+
+
+def bring_back(ids: list[int]) -> None:
+    with session_scope() as session:
+        session.execute(delete(RemovedListing).where(RemovedListing.id.in_(ids)))
+
+
+def removed_listings() -> list[RemovedListing]:
+    """The ones you removed last come first."""
+    with session_scope() as session:
+        return list(session.scalars(select(RemovedListing).order_by(RemovedListing.id.desc())))
+
+
+def _unwanted() -> set[str]:
+    """The links and descriptions of everything you removed."""
+    removed = removed_listings()
+    return {link for job in removed for link in job.links.splitlines()} | {_describe(job) for job in removed}
 
 
 def saved_links() -> set[str]:

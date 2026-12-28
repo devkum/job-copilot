@@ -14,9 +14,10 @@ from api.general_routes import job_row
 from career import store
 from career.answers import list_answers
 from db.models import APPROVED, CHECKED, DRAFT, IMPORTANCE, REMOVED, REQUIREMENT_KINDS, Job
-from jobs import finder, job_store, matching, tracker
+from jobs import companies, finder, job_store, matching, tracker
 from jobs.job_reader import AlreadySaved, Post, add_job, add_many, same_link, split_posts
 from jobs.sources import SITE_NAMES, Listing
+from jobs.visa import visa_note
 
 router = APIRouter()
 
@@ -34,6 +35,14 @@ class Link(BaseModel):
     link: str
 
 
+class CompanyLines(BaseModel):
+    text: str
+
+
+class NewCompanies(BaseModel):
+    companies: list[companies.Way]
+
+
 class Boards(BaseModel):
     boards: list[str]
 
@@ -42,13 +51,24 @@ class Picked(BaseModel):
     listings: list[Listing]
 
 
+class NotWanted(Picked):
+    reason: str
+
+
+class RemovedIds(BaseModel):
+    ids: list[int]
+
+
 @router.get("/find")
 def find_screen():
     last = finder.last_search()
     return {
         "search": asdict(last), "titles": config.SEARCH_TITLES + config.MORE_TITLES,
         "places": [*config.CITIES, *config.MORE_PLACES], "max_searches": config.MAX_SEARCHES,
-        "companies": finder.followed(), "saved_links": sorted(finder.saved_links()),
+        "companies": companies.followed_with_links(), "saved_links": sorted(finder.saved_links()),
+        "reasons": finder.REASONS, "removed": [{
+            "id": job.id, "title": job.title, "company": job.company, "location": job.location, "link": job.link,
+            "reason": job.reason, "same_link": same_link(job.link)} for job in finder.removed_listings()],
         "other_sites": finder.links_to_other_sites(last), "cost_each": finder.estimate_saving(1)}
 
 
@@ -60,7 +80,7 @@ def search(wanted: SearchFields):
     def show(listing: Listing) -> dict:
         # The full text stays behind: the list doesn't show it, and it is read again when you save the job.
         return {**asdict(listing), "text": "", "site_name": SITE_NAMES[listing.site],
-                "same_link": same_link(listing.link)}
+                "same_link": same_link(listing.link), "visa": visa_note(listing.text or listing.summary)}
 
     def work(task):
         found = finder.search_jobs(finder.Search(**wanted.model_dump()),
@@ -70,14 +90,30 @@ def search(wanted: SearchFields):
     return tasks.start("search", "Searching", work)
 
 
+@router.post("/find/look-up")
+def look_up_companies(typed: CompanyLines):
+    return tasks.start("companies", "Looking up the companies", lambda task: companies.look_up(
+        typed.text, lambda n, total: task.progress(n / total, f"Looking up companies: {n} of {total}")))
+
+
 @router.post("/find/follow")
-def follow(company: Link):
-    return {"name": finder.follow(company.link)}
+def follow(new: NewCompanies):
+    companies.follow(new.companies)
 
 
 @router.post("/find/unfollow")
 def unfollow(gone: Boards):
-    finder.unfollow(gone.boards)
+    companies.unfollow(gone.boards)
+
+
+@router.post("/find/remove")
+def remove_found(gone: NotWanted):
+    return {"ids": finder.remove_listings(gone.listings, gone.reason)}
+
+
+@router.post("/find/bring-back")
+def bring_back_found(back: RemovedIds):
+    finder.bring_back(back.ids)
 
 
 @router.post("/find/save")
@@ -208,7 +244,7 @@ def one_job(job_id: int):
     shown |= {
         "stage_name": tracker.STAGE_NAMES[job.stage], "checked": job.status == CHECKED,
         "matched_at": job.matched_at, "matched_model": config.MODEL_NAMES.get(job.matched_model, "").split(" (")[0],
-        "importances": IMPORTANCE, "kinds": REQUIREMENT_KINDS,
+        "visa": visa_note(job.text), "importances": IMPORTANCE, "kinds": REQUIREMENT_KINDS,
         "history": [{"on": event.created_at.date(), "what": event.what} for event in tracker.history(job.id)]}
 
     if job.applied_on:

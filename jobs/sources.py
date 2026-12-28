@@ -12,7 +12,7 @@ Every site describes a job in its own way. This file turns all of them into the 
 
 import html
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from urllib.parse import parse_qs, urlsplit
 
@@ -41,6 +41,8 @@ class Listing:
     summary: str = ""
     text: str = ""       # the full post, if the site sent it along with the list
     board: str = ""      # which company's list it came from, for the sites that work that way
+    pay: str = ""        # as the site shows it. Most posts leave it out
+    copies: list[str] = field(default_factory=list)      # links to the same job on other sites
 
 
 def _get(url: str, method: str = "GET", **options):
@@ -99,18 +101,30 @@ def _hiring_cafe_listing(block: str) -> Listing | None:
     after = block.split(f"**Job ID:** {details['Job ID']}", 1)[1]
     return Listing(site="hiringcafe", job_id=details["Job ID"], title=html.unescape(top[1]), link=top[2],
                    company=html.unescape(top[3]), location=html.unescape(details.get("Location", "")),
-                   posted=_day(details.get("Posted", "")),
+                   posted=_day(details.get("Posted", "")), pay=html.unescape(details.get("Compensation", "")),
                    summary=html.unescape(after.strip().removesuffix("---").strip()))
 
 
-def search_hiring_cafe(words: str, place: str, days: int, max_years: int) -> list[Listing]:
+def search_hiring_cafe(words: str, place: str = "", days: int | None = None, max_years: int | None = None,
+                       companies: list[str] | None = None) -> list[Listing]:
     """Up to 25 jobs, one per company. place has to be written as "Pune, Maharashtra, India"."""
-    text = _ask_hiring_cafe("search_jobs", search=words, location=place, posted_within_days=days,
-                            max_years_experience=max_years, limit=25)
+    asked = {"search": words, "location": place, "posted_within_days": days, "max_years_experience": max_years,
+             "company_names": companies, "limit": 25}
+    asked = {name: value for name, value in asked.items() if value not in ("", None)}
+    text = _ask_hiring_cafe("search_jobs", **asked)
     if text.startswith("Could not find a place"):
         raise SiteProblem(f"Hiring Cafe doesn't know the place {place}.")
-    found = [_hiring_cafe_listing(block) for block in text.split("\n### ")[1:]]
-    return [listing for listing in found if listing]
+    found = [listing for block in text.split("\n### ")[1:] if (listing := _hiring_cafe_listing(block))]
+    if companies:
+        # Hiring Cafe also gives companies with a similar name, so only those that start with yours are kept.
+        wanted = tuple(f"{plain_words(name)} " for name in companies)
+        found = [job for job in found if f"{plain_words(job.company)} ".startswith(wanted)]
+    return found
+
+
+def plain_words(text: str) -> str:
+    """"Booking.com B.V." becomes "booking com b v"."""
+    return " ".join(re.findall(r"\w+", text.lower()))
 
 
 def _hiring_cafe_job(job_id: str) -> Listing:
@@ -149,7 +163,8 @@ def _ashby_listing(board: str, job: dict) -> Listing:
     places = [job.get("location") or "", *(p.get("location") or "" for p in job.get("secondaryLocations") or [])]
     return Listing(site="ashby", board=board, job_id=job["id"], title=job["title"].strip(), company=board,
                    link=job["jobUrl"], location="; ".join(p for p in places if p), posted=_day(job.get("publishedAt")),
-                   text=job.get("descriptionPlain") or "")
+                   text=job.get("descriptionPlain") or "",
+                   pay=(job.get("compensation") or {}).get("compensationTierSummary") or "")
 
 
 def company_jobs(board: str, name: str = "") -> list[Listing]:
@@ -161,7 +176,7 @@ def company_jobs(board: str, name: str = "") -> list[Listing]:
     elif site == "lever":
         found = [_lever_listing(company, job) for job in _get(f"https://api.lever.co/v0/postings/{company}?mode=json")]
     elif site == "ashby":
-        jobs = _get(f"https://api.ashbyhq.com/posting-api/job-board/{company}").get("jobs", [])
+        jobs = _get(f"https://api.ashbyhq.com/posting-api/job-board/{company}?includeCompensation=true").get("jobs", [])
         found = [_ashby_listing(company, job) for job in jobs if job.get("isListed", True)]
     else:
         raise ValueError(f"Unknown site: {site}")
