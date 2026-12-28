@@ -1,5 +1,5 @@
 # The libraries this project needs. Install them with:  pip install -r requirements.txt
-streamlit>=1.50      # turns Python scripts into web pages
+streamlit>=1.69      # turns Python scripts into web pages
 sqlalchemy>=2.0      # reads and writes the SQLite database using Python classes
 pydantic>=2.7        # checks that Claude's replies have the right fields and types
 anthropic>=2.0       # Anthropic's library for calling the Claude API

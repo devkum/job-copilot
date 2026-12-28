@@ -3,7 +3,7 @@
 import pandas as pd
 import streamlit as st
 
-from career import store
+from career import resume_changes, store
 from db.models import APPROVED, CATEGORIES, DRAFT, EXPERIENCE_KINDS, REMOVED
 
 STATUS_VIEWS = {"To check": DRAFT, "Approved": APPROVED, "Removed": REMOVED}
@@ -92,7 +92,41 @@ def show_fact(fact):
                 st.rerun()
 
 
-facts_tab, add_tab, skills_tab = st.tabs(["Facts", "Add by hand", "Skills"])
+changes = resume_changes.open_changes()
+if changes:
+    st.info(f"Your newer resume differs from what the app has. To decide on: {len(changes)}, on the Resume changes tab.")
+facts_tab, changes_tab, add_tab, skills_tab = st.tabs(["Facts", "Resume changes", "Add by hand", "Skills"])
+
+# --- Resume changes --------------------------------------------------------------------
+CHANGE_LABELS = {"changed": "Reworded", "gone": "Not in the new resume", "end date": "New end date",
+                 "headline": "New headline", "summary": "New summary"}
+with changes_tab:
+    if not changes:
+        st.write("When you upload a newer version of your resume on the Home page, anything that was reworded or "
+                 "left out is listed here. New bullets go to the Facts tab.")
+    for change in changes:
+        with st.container(border=True):
+            st.badge(CHANGE_LABELS[change.kind], color="orange" if change.kind == "gone" else "blue")
+            about = change.fact.experience if change.fact else change.experience
+            st.caption("  ·  ".join(x for x in (change.fact and change.fact.code, about and about.label) if x)
+                       or "Your profile")
+            if change.kind == "gone":
+                st.text(resume_changes.current_text(change))
+                accept, keep = "Remove this fact", "Keep it"
+            else:
+                before, after = st.columns(2)
+                before.caption("Now")
+                before.text(resume_changes.current_text(change))
+                after.caption("In the new resume")
+                after.text(change.new_text)
+                accept, keep = "Use the new one", "Keep the current one"
+            with st.container(horizontal=True):
+                if st.button(accept, key=f"accept{change.id}", type="primary" if change.kind != "gone" else "secondary"):
+                    resume_changes.accept(change.id)
+                    st.rerun()
+                if st.button(keep, key=f"keep{change.id}"):
+                    resume_changes.keep(change.id)
+                    st.rerun()
 
 # --- Facts -----------------------------------------------------------------------------
 with facts_tab:

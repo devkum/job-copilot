@@ -115,6 +115,18 @@ class JobReading(BaseModel):
     requirements: list[FoundRequirement]
 
 
+# --- Finding several job posts in one paste. Claude points at line numbers; our code cuts the text. ---
+
+class FoundPost(BaseModel):
+    title: str = Field(description="The job title and company, as the post writes them.")
+    first_line: int
+    last_line: int
+
+
+class PostSplit(BaseModel):
+    posts: list[FoundPost] = Field(description="In the order they appear.")
+
+
 # --- Matching a job with your facts --------------------------------------------------------
 
 class RequirementMatch(BaseModel):

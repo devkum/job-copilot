@@ -15,22 +15,30 @@ PROMPTS_DIR = PROJECT_ROOT / "ai" / "prompts"
 ALLOWED_FILE_TYPES = ["docx", "pdf", "txt", "md"]
 MAX_FILE_MB = 5
 MAX_TEXT_CHARS = 60_000                        # about 20 pages; longer files are refused, never cut
+MAX_PASTE_CHARS = 120_000                      # several job posts pasted together, about 20 of them
 
 # --- Claude --------------------------------------------------------------------------
-MODEL = "claude-sonnet-5-6"
+DEFAULT_MODEL = "claude-haiku-5-5"             # used until you pick another one in the app's sidebar
 EFFORT = "medium"                              # how hard Claude thinks: low, medium or high
 MAX_REPLY_TOKENS = 16_000                      # a token is roughly 3/4 of a word
 FORMAT_RETRIES = 1                             # ask again this many times if a reply is unusable
 
-# US dollars per million tokens, used for the cost estimate and the daily limit.
-# Current prices: https://claude.com/pricing
+# The models you can pick, with US dollars per million tokens. Used for the cost estimate and the daily limit.
+# "cached" is the lower price for text Claude has just read. Current prices: https://claude.com/pricing
 PRICES = {
-    "claude-haiku-5-5": {"input": 0.10, "output": 0.50},
-    "claude-sonnet-5-6": {"input": 2.00, "output": 10.00},
-    "claude-opus-5-6": {"input": 4.00, "output": 20.00},
+    "claude-haiku-5-5": {"input": 0.10, "output": 0.50, "cached": 0.01},
+    "claude-sonnet-5-6": {"input": 2.00, "output": 10.00, "cached": 0.10},
+    "claude-opus-5-6": {"input": 4.00, "output": 20.00, "cached": 0.20},
 }
+MODEL_NAMES = {
+    "claude-haiku-5-5": "Haiku 5.5 (cheapest)",
+    "claude-sonnet-5-6": "Sonnet 5.6 (20 times the price)",
+    "claude-opus-5-6": "Opus 5.6 (40 times the price)",
+}
+CACHE_WRITE = 1.25                             # storing text for reuse costs this many times the input price
 
 # Once today's calls add up to this many dollars, the app stops calling Claude until tomorrow.
+# This is the starting value. You can change it on the Costs page.
 DAILY_BUDGET_USD = 1.00
 
 # --- Resume review -------------------------------------------------------------------
@@ -42,3 +50,7 @@ MIN_JOB_WORDS = 40                             # shorter text is probably a link
 # Fit score = points earned / points possible. A strong must-have earns 1 x 3 points, a partial one 0.5 x 3.
 LEVEL_POINTS = {"strong": 1.0, "partial": 0.5, "gap": 0.0}
 IMPORTANCE_WEIGHTS = {"must": 3, "nice": 1}
+
+# --- Tracker -------------------------------------------------------------------------
+JOBS_PER_PAGE = 20
+FOLLOW_UP_DAYS = 7                             # after applying, the app suggests following up this many days later

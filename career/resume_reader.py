@@ -6,6 +6,9 @@ career/resume_reader.py: turns a resume into draft facts.
   3. Code copies the wording from those lines, so Claude can't change a word of it.
   4. Code checks that every line was used, and reports any that weren't.
   5. Everything is saved as a draft for you to approve.
+
+When you upload a newer version of your resume, bullets you already have are left alone, and anything that was
+reworded or is no longer there is listed for you to decide on. See career/resume_changes.py.
 """
 
 import re
@@ -16,11 +19,11 @@ from sqlalchemy import select
 import config
 from ai.client import EMAIL, PHONE, ask
 from ai.shapes import FoundFact, ResumeReading
-from career import store
+from career import resume_changes, store
 from career.checks import mentions, only_if_written
 from career.files import FileProblem, fingerprint, join_lines, read_file
 from db.database import session_scope
-from db.models import DRAFT, REMOVED, Experience, Skill, SourceDocument
+from db.models import DRAFT, REMOVED, Evidence, Experience, Skill, SourceDocument
 
 
 @dataclass
@@ -29,6 +32,7 @@ class ReadingReport:
     new_facts: int = 0
     already_saved: int = 0
     new_skills: int = 0
+    changes: int = 0                                    # differences from your earlier resume, for you to decide on
     unplaced: list[str] = field(default_factory=list)   # lines Claude skipped or couldn't place
 
 
@@ -43,6 +47,7 @@ def add_resume(name: str, content: bytes, client=None) -> ReadingReport:
     reading = ask("read_resume", numbered, ResumeReading, client=client)
     report = _save_reading(name, content, lines, mark, reading)
     _fill_empty_contact_details(lines, reading)
+    report.changes = len(resume_changes.open_changes())
     return report
 
 
@@ -61,6 +66,7 @@ def _save_reading(name: str, content: bytes, lines: list[str], mark: str, readin
     full_text = "\n".join(lines)
     used: set[int] = set(reading.headline_lines) | set(reading.summary_lines)
 
+    profile = store.get_profile()
     with session_scope() as session:
         saved_as = f"{mark[:12]}{name[name.rfind('.'):].lower()}"
         source = SourceDocument(kind="resume", name=name, text=full_text, fingerprint=mark, saved_as=saved_as)
@@ -71,6 +77,8 @@ def _save_reading(name: str, content: bytes, lines: list[str], mark: str, readin
 
         # Jobs, projects and education. One you already have is reused, not added twice.
         existing = list(session.scalars(select(Experience).where(Experience.status != REMOVED)))
+        entries_before = {e.id for e in existing}
+        ended: dict[int, str] = {}         # entries whose end date is different in this resume
         experience_ids: dict[int, int] = {}
         for found in reading.experiences:
             used.update(found.lines)
@@ -90,6 +98,8 @@ def _save_reading(name: str, content: bytes, lines: list[str], mark: str, readin
                 session.add(experience)
                 session.flush()
                 existing.append(experience)
+            elif (end := only_if_written(found.end_date, full_text)) and end != experience.end_date:
+                ended[experience.id] = end
             experience_ids[found.ref] = experience.id
 
         # The skills section. These spellings come first, so facts can reuse them.
@@ -103,6 +113,9 @@ def _save_reading(name: str, content: bytes, lines: list[str], mark: str, readin
         # Facts.
         lines_in_facts: set[int] = set()
         new_facts = []
+        earlier_facts = {fact.id for fact in session.scalars(select(Evidence).where(Evidence.status != REMOVED))}
+        reworded: dict[int, str] = {}      # facts you already had, with their new wording
+        still_there: set[int] = set()
         for found in reading.facts:
             wording = _text_of(found.lines, lines)
             if not wording:
@@ -116,6 +129,10 @@ def _save_reading(name: str, content: bytes, lines: list[str], mark: str, readin
             match, score = store.find_similar(session, wording)
             if score == 1.0:
                 report.already_saved += 1
+                still_there.add(match.id)
+                continue
+            if score >= config.SIMILAR_FACT and match.id in earlier_facts - still_there - reworded.keys():
+                reworded[match.id] = wording
                 continue
             if score >= config.SIMILAR_FACT:
                 warnings.append(f"Very similar to {match.code}. Keep only one of them.")
@@ -135,6 +152,11 @@ def _save_reading(name: str, content: bytes, lines: list[str], mark: str, readin
                 if skill not in fact.skills and mentions(skill.name, fact.wording):
                     fact.skills.append(skill)
         report.new_skills = len({skill.name for skill in _all_skills(session)} - skills_before)
+
+        resume_changes.note_changes(
+            session, source, reworded, still_there, ended={k: v for k, v in ended.items() if k in entries_before},
+            headline=_text_of(reading.headline_lines, lines) if profile.headline else "",
+            summary=_text_of(reading.summary_lines, lines) if profile.summary else "", profile=profile)
 
         # Account for every line. Anything unused, or marked "other", is shown to you.
         used.update(o.line for o in reading.other_lines if o.reason != "other")
