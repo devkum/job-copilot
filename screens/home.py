@@ -1,4 +1,4 @@
-"""pages/home.py: where you are, what to do next, your main resume, contact details, backup."""
+"""screens/home.py: where you are, what to do next, your main resume, contact details, backup."""
 
 from datetime import date
 
@@ -13,7 +13,7 @@ from career.resume_reader import add_resume
 from db.database import backup_zip
 from db.models import APPROVED, DRAFT
 from jobs import tracker
-from pages.job_view import plain
+from screens.job_view import plain
 
 st.title("Job Copilot")
 
@@ -58,22 +58,22 @@ def to_do(text: str, page: str, button: str, job_id: int | None = None) -> None:
 
 due = sorted((job for job in jobs if job.is_due), key=lambda job: job.next_step_on)
 for job in due[:5]:
-    to_do(f"**{plain(job.next_step)}**, {plain(job.label)} ({job.next_step_on:%d %b})", "pages/tracker.py", "Open", job.id)
+    to_do(f"**{plain(job.next_step)}**, {plain(job.label)} ({job.next_step_on:%d %b})", "screens/tracker.py", "Open", job.id)
 if len(due) > 5:
     st.caption(f"And {len(due) - 5} more. Sort the Tracker by next step to see them all.")
 open_jobs = [job for job in jobs if job.is_open]
 if number := sum(not job.checked for job in open_jobs):
-    to_do(f"New jobs with details to check: {number}", "pages/tracker.py", "Check jobs")
+    to_do(f"New jobs with details to check: {number}", "screens/tracker.py", "Check jobs")
 if number := sum(job.checked and job.matched and job.to_match > 0 for job in open_jobs):
-    to_do(f"Jobs whose match may be out of date: {number}", "pages/tracker.py", "Update them")
+    to_do(f"Jobs whose match may be out of date: {number}", "screens/tracker.py", "Update them")
 if changes:
-    to_do(f"Differences in your newer resume to decide on: {len(changes)}", "pages/career_facts.py", "Decide")
+    to_do(f"Differences in your newer resume to decide on: {len(changes)}", "screens/career_facts.py", "Decide")
 if to_check:
-    to_do(f"Draft facts to check: {len(to_check)}", "pages/career_facts.py", "Check facts")
+    to_do(f"Draft facts to check: {len(to_check)}", "screens/career_facts.py", "Check facts")
 if number := sum(not a.answer for a in answers):
-    to_do(f"Application questions without an answer: {number}", "pages/answer_bank.py", "Answer")
+    to_do(f"Application questions without an answer: {number}", "screens/answer_bank.py", "Answer")
 if approved and not jobs:
-    to_do("Add your first job", "pages/tracker.py", "Add a job")
+    to_do("Add your first job", "screens/tracker.py", "Add a job")
 if not facts:
     st.write("Start by adding your resume below.")
 

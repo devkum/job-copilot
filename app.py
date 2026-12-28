@@ -3,7 +3,8 @@ app.py: starts Job Copilot. Run it with:
 
     streamlit run app.py
 
-This file only sets up the menu. Each screen is its own file in the pages folder.
+This file only sets up the menu. Each screen is its own file in the screens folder.
+(Don't rename that folder to "pages". Streamlit treats a folder with that name as the menu and can skip this file.)
 Streamlit re-runs a page from top to bottom on every click, so anything that must last
 is saved in the database, and Claude is only called inside a button click.
 """
@@ -38,13 +39,13 @@ h1 {font-size: 1.9rem !important;}
 </style>""")
 
 page = st.navigation([
-    st.Page("pages/home.py", title="Home", icon=":material/home:", default=True),
-    st.Page("pages/tracker.py", title="Tracker", icon=":material/work:"),
-    st.Page("pages/career_facts.py", title="Career facts", icon=":material/fact_check:"),
-    st.Page("pages/quick_add.py", title="Quick add", icon=":material/add_circle:"),
-    st.Page("pages/resume_review.py", title="Resume review", icon=":material/rate_review:"),
-    st.Page("pages/answer_bank.py", title="Answer bank", icon=":material/question_answer:"),
-    st.Page("pages/costs.py", title="Costs", icon=":material/payments:"),
+    st.Page("screens/home.py", title="Home", icon=":material/home:", default=True),
+    st.Page("screens/tracker.py", title="Tracker", icon=":material/work:"),
+    st.Page("screens/career_facts.py", title="Career facts", icon=":material/fact_check:"),
+    st.Page("screens/quick_add.py", title="Quick add", icon=":material/add_circle:"),
+    st.Page("screens/resume_review.py", title="Resume review", icon=":material/rate_review:"),
+    st.Page("screens/answer_bank.py", title="Answer bank", icon=":material/question_answer:"),
+    st.Page("screens/costs.py", title="Costs", icon=":material/payments:"),
 ])
 
 # The model is picked before the page runs, so the page's cost estimates use it straight away.

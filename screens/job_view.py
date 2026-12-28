@@ -1,4 +1,4 @@
-"""pages/job_view.py: one job. The Tracker page shows this when you open a job. It has no menu entry of its own."""
+"""screens/job_view.py: one job. The Tracker page shows this when you open a job. It has no menu entry of its own."""
 
 from datetime import date
 
@@ -162,7 +162,7 @@ def show_match(job) -> None:
     unconfirmed = [e.label for e in store.list_experiences() if e.status != APPROVED and e.kind != "project"]
     if not career.facts:
         st.warning("You have no approved facts yet, and only approved facts are used.")
-        st.page_link("pages/career_facts.py", label="Approve some facts", icon=":material/arrow_forward:")
+        st.page_link("screens/career_facts.py", label="Approve some facts", icon=":material/arrow_forward:")
         return
 
     fit = matching.fit_score(job)
@@ -263,7 +263,7 @@ def show_apply(job) -> None:
             if value:
                 st.caption(plain(label))
                 st.code(value, language=None, wrap_lines=True)
-        st.page_link("pages/answer_bank.py", label="Add more answers", icon=":material/arrow_forward:")
+        st.page_link("screens/answer_bank.py", label="Add more answers", icon=":material/arrow_forward:")
 
     st.subheader("3. Record it", anchor=False)
     st.write("Do this after you have submitted the application. It keeps this job, its match and the resume you sent "
@@ -380,7 +380,7 @@ def show_requirements(rows, kept: bool = False) -> None:
     if view in ("all", "gap") and counts["gap"] and not kept:
         st.write("If you have done something listed as a gap, add it as a fact and match again. If you haven't, "
                  "it stays a gap and won't go on your resume.")
-        st.page_link("pages/quick_add.py", label="Add missing work", icon=":material/arrow_forward:")
+        st.page_link("screens/quick_add.py", label="Add missing work", icon=":material/arrow_forward:")
 
 
 def show_requirement(row) -> None:

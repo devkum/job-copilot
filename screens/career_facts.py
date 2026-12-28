@@ -1,4 +1,4 @@
-"""pages/career_facts.py: check, edit, approve, add and remove facts, jobs and skills."""
+"""screens/career_facts.py: check, edit, approve, add and remove facts, jobs and skills."""
 
 import pandas as pd
 import streamlit as st

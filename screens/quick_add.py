@@ -1,4 +1,4 @@
-"""pages/quick_add.py: rough note, then questions, then draft facts."""
+"""screens/quick_add.py: rough note, then questions, then draft facts."""
 
 import streamlit as st
 
@@ -17,7 +17,7 @@ if not has_api_key():
 state = st.session_state
 if saved := state.pop("quick_saved", None):
     st.success(f"Draft facts saved: {saved}.")
-    st.page_link("pages/career_facts.py", label="Check them now", icon=":material/arrow_forward:")
+    st.page_link("screens/career_facts.py", label="Check them now", icon=":material/arrow_forward:")
 
 if "quick" not in state:
     # --- Step 1: the note --------------------------------------------------------------

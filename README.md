@@ -75,7 +75,7 @@ Jobs you have applied to keep a copy of the match, the requirements and the resu
 |---|---|
 | `app.py` | The menu, and nothing else |
 | `config.py` | Every setting |
-| `pages/` | The screens. They show things and collect clicks |
+| `screens/` | The screens. They show things and collect clicks |
 | `career/` | The real work: reading files, saving facts, checks, review, quick add, answers |
 | `jobs/` | Reading job posts, matching them with your facts, the fit score, and the tracker |
 | `ai/` | The only code that calls Claude, plus its prompts in plain text files |

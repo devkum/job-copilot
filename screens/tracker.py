@@ -1,4 +1,4 @@
-"""pages/tracker.py: every job in one list. Add jobs, find them, see what needs doing, and apply."""
+"""screens/tracker.py: every job in one list. Add jobs, find them, see what needs doing, and apply."""
 
 import streamlit as st
 
@@ -7,7 +7,7 @@ from ai.client import AIError, dollars, has_api_key
 from career.files import FileProblem
 from jobs import job_store, matching, tracker
 from jobs.job_reader import AlreadySaved, add_job, add_many, split_posts
-from pages.job_view import APPLY, STAGE_COLOURS, open_job, plain, show_job
+from screens.job_view import APPLY, STAGE_COLOURS, open_job, plain, show_job
 
 state = st.session_state
 

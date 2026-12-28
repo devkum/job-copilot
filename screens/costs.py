@@ -1,4 +1,4 @@
-"""pages/costs.py: what Claude cost, what caching saved, and the daily limit."""
+"""screens/costs.py: what Claude cost, what caching saved, and the daily limit."""
 
 from datetime import datetime
 
